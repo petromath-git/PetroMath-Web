@@ -2224,6 +2224,7 @@ async function record(browser, name) {
     } else if (ok && frames.length) {
       const mp4 = path.join(PUBLIC, LANG && LANG !== 'en' ? `${name}.${LANG}.mp4` : `${name}.mp4`);
       toMp4(dir, frames, mp4, h.marks, total, v.phone ? PHONE.outWidth : VIEW.width);
+      require('./brand').brand(mp4); // PetroMath logo + running timer burned in (brand.js)
       const kb = Math.round(fs.statSync(mp4).size / 1024);
       console.log(`${name}: ${mp4} (${kb} KB, ${Math.round(total - h.marks.start)} s, ${frames.length} frames)`);
     }
