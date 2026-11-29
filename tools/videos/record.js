@@ -842,8 +842,8 @@ const VIDEOS = {
       await h.go('/home');
       await h.begin();
       await h.say('Adding a credit customer: their details, what they owed from your old books, and a login.', 3000);
-      await h.say('Customers are added by the owner (Admin). Open Masters, then Customers.', 600);
-      await h.tap(page.locator('.sidebar .menu-section-title', { hasText: /masters/i }).first(), 700);
+      await h.say('Customers are added by the owner (Admin). Open Setup, then Customers.', 600);
+      await h.tap(page.locator('.sidebar .menu-section-title', { hasText: /^\s*setup\s*$/i }).first(), 700);
       await h.tap('.sidebar a[href="/credit-master"]', 0);
       await page.waitForURL(/\/credit-master/);
       await page.waitForLoadState('networkidle');
@@ -916,8 +916,8 @@ const VIDEOS = {
       await h.say('Each role has its own default menu and access.', 2400);
       await h.say('Want a role to see more, or less, at your bunk? Ask PetroMath, and we add or remove that access for the role.', 3600);
 
-      await h.say('Open Masters, then Users.', 600);
-      await h.tap(page.locator('.sidebar .menu-section-title', { hasText: /masters/i }).first(), 700);
+      await h.say('Open Setup, then Users.', 600);
+      await h.tap(page.locator('.sidebar .menu-section-title', { hasText: /^\s*setup\s*$/i }).first(), 700);
       await h.tap('.sidebar a[href="/users"]', 0);
       await page.waitForURL(/\/users/);
       await page.waitForLoadState('networkidle');
@@ -1084,8 +1084,8 @@ const VIDEOS = {
       await h.go('/home');
       await h.begin();
       await h.say('Adding a product you sell: lubes, coolant, or any other item.', 2600);
-      await h.say('Open Masters, then Products.', 600);
-      await h.tap(page.locator('.sidebar .menu-section-title', { hasText: /masters/i }).first(), 700);
+      await h.say('Open Setup, then Products.', 600);
+      await h.tap(page.locator('.sidebar .menu-section-title', { hasText: /^\s*setup\s*$/i }).first(), 700);
       await h.tap('.sidebar a[href="/products"]', 0);
       await page.waitForURL(/\/products/);
       await page.waitForLoadState('networkidle');
@@ -1290,6 +1290,8 @@ const VIDEOS = {
     },
   },
 
+  // Short tour (owner, 2026-11-29: going through every menu item overwhelmed new users): sign in, open and close one
+  // menu section to show how the menu works, one line per section title, change your password, Help.
   intro: {
     title: 'A quick tour of PetroMath',
     user: 'none', // the video shows the sign-in
@@ -1300,28 +1302,10 @@ const VIDEOS = {
         e.style.borderRadius = o ? '4px' : '';
       }, on);
       const sectionTitle = (re) => page.locator('.sidebar .menu-section-title', { hasText: re }).first();
-      // Open a menu section, point at the main items with a caption each, close it again.
-      const tour = async (re, intro, items) => {
-        const title = sectionTitle(re);
-        await h.say(intro, 300);
-        // The section of the current page is already open; clicking its title would close it.
-        const first = page.locator(`.sidebar a[href="${items[0][0]}"]`).first();
-        const isOpen = () => first.evaluate((e) => {
-          const sub = e.closest('.menu-submenu');
-          return !sub || (sub.style.maxHeight !== '' && sub.style.maxHeight !== '0px');
-        });
-        if (await isOpen()) await h.point(title, 700);
-        else await h.tap(title, 700);
-        if (!(await isOpen())) throw new Error(`Menu section ${re} did not open`);
-        for (const [href, caption, ms = 2000] of items) {
-          const link = page.locator(`.sidebar a[href="${href}"]`).first();
-          await hl(link, true);
-          if (caption) await h.say(caption, 0);
-          await h.point(link, ms);
-          await hl(link, false);
-        }
-        await h.tap(title, 500);
-      };
+      const isOpen = (href) => page.locator(`.sidebar a[href="${href}"]`).first().evaluate((e) => {
+        const sub = e.closest('.menu-submenu');
+        return !sub || (sub.style.maxHeight !== '' && sub.style.maxHeight !== '0px');
+      });
 
       await h.go('/'); // the website, hidden under a blank new tab until the address is typed
       await h.newTab('desktop');
@@ -1349,54 +1333,85 @@ const VIDEOS = {
 
       await h.say('You land on Cashier Shift: every shift, with its sales and shortage or excess.', 600);
       await h.point(page.locator('table tbody tr').first(), 2600);
-      await h.say('Your name and bunk are at the top left. Everything else is in this menu.', 600);
+      await h.say('Your name and bunk are at the top left. Everything else is in this menu, in a few groups.', 600);
       await h.point('.sidebar-user', 2600);
 
-      await tour(/daily operations/i, 'Daily Operations: the work of every day.', [
-        ['/home', 'Cashier Shift: enter and close each shift.'],
-        ['/day-bill', 'Day Bill: the GST bill for the day\'s cash and digital sales.'],
-        ['/cashflowhome', 'Day Close: cash in hand, deposits and expenses for the day.'],
-        ['/reports-dsr', 'Day-Close Report: the whole day on one page.'],
-        ['/transaction-upload', 'Upload Transactions: your bank and oil company statements.'],
-        ['/bank-statement', 'Bank and SAP Transactions: the uploaded lines.', 1600],
-      ]);
-      await tour(/^\s*transactions\s*$/i, 'Transactions: money and stock that come in.', [
-        ['/creditreceipts', 'Credit Receipts: payments from credit customers.'],
-        ['/lubes-invoice-home', 'Purchase Invoice: fuel and lube invoices, straight from the PDF.'],
-        ['/tankreceipts', 'Tank Receipts: each tanker load into your tanks.'],
-        ['/tank-dip/search', 'Tank Dip Entry: the daily dip readings.'],
-        ['/deadline', 'Deadlines & Renewals: licences, stamping and other due dates.'],
-      ]);
-      await tour(/^\s*reports\s*$/i, 'Reports.', [
-        ['/reports-creditsummary', 'Customer Balances: who owes you how much.'],
-        ['/reports', 'Customer Detailed Report: a customer\'s full statement.'],
-        ['/reports-digital-recon', 'Digital Reconciliation: Paytm, card and fleet card money received.'],
-        ['/reports-bank-recon', 'Bank Reconciliation: your books against the bank.'],
-        ['/reports-gst-summary', 'GST Summary and GST Returns: ready for filing.'],
-        ['/reports/stock/summary', 'Stock Summary and Stock Ledger: product stock.'],
-      ]);
-      await tour(/^\s*masters\s*$/i, 'Masters: your set-up. Done once, changed when needed.', [
-        ['/users', 'Users: logins for your managers and staff.'],
-        ['/products', 'Products: fuels, lubes and prices.'],
-        ['/credit-master', 'Customers: credit customers, their vehicles and logins.'],
-        ['/digital-vendors', 'Digital: Paytm, card and fleet card.'],
-        ['/bank-master', 'Bank Master: your bank accounts.'],
-        ['/employees', 'Employees: staff and their salary.'],
-      ]);
-      await tour(/^\s*accounting\s*$/i, 'Accounting: your books, written from your daily work.', [
-        ['/gl/control', 'GL Control: create the accounts each month.'],
-        ['/gl/day-book', 'Day Book and Ledger Report: every entry.'],
-        ['/gl/trial-balance', 'Trial Balance.', 1400],
-        ['/gl/profit-loss', 'Profit & Loss: your profit for any month.'],
-        ['/gl/balance-sheet', 'Balance Sheet.', 1400],
-        ['/gl/health-check', 'Health Check: finds entries that need attention.'],
-      ]);
-      await tour(/administration/i, 'Administration.', [
-        ['/dev-tracker', 'Support Tickets: raise a question or problem with the PetroMath team.'],
-        ['/password', 'Password Reset: reset a staff member\'s password.'],
-      ]);
+      // How the menu works: the current page's group starts open; close it quietly, then open and close it on camera.
+      const daily = sectionTitle(/daily operations/i);
+      if (await isOpen('/home')) { await daily.click(); await h.pause(500); }
+      await h.say('Click a group title to open it.', 300);
+      await h.tap(daily, 900);
+      if (!(await isOpen('/home'))) throw new Error('Daily Operations did not open');
+      await h.say('It opens a list of screens. Click a screen to go to it.', 300);
+      for (const href of ['/home', '/day-bill', '/cashflowhome']) {
+        const link = page.locator(`.sidebar a[href="${href}"]`).first();
+        await hl(link, true);
+        await h.point(link, 700);
+        await hl(link, false);
+      }
+      await h.say('Click the title again to close it.', 300);
+      await h.tap(daily, 1200);
+
+      // One line per group title, without opening it.
+      for (const [re, caption] of [
+        [/daily operations/i, 'Daily Operations: the work of every day: shifts, Day Close, and your bank and oil company statements.'],
+        [/^\s*transactions\s*$/i, 'Transactions: money and stock that come in: customer payments, purchase invoices and tanker loads.'],
+        [/^\s*reports\s*$/i, 'Reports: customer balances and statements, GST, sales and stock.'],
+        [/^\s*setup\s*$/i, 'Setup: your staff, products, customers and bank accounts. Done once, changed when needed.'],
+        [/^\s*accounting\s*$/i, 'Accounting: your books and your profit, every month.'],
+        [/administration/i, 'Administration: support tickets, and passwords.'],
+      ]) {
+        const title = sectionTitle(re);
+        if (!(await title.count())) continue;
+        await hl(title, true);
+        await h.say(caption, 0);
+        await h.point(title, 2600);
+        await hl(title, false);
+      }
+
+      // Change your own password: Administration → Password Reset lists your own name (Admins also see their staff).
+      // The video stops before saving, so the training login keeps its password.
+      // The user list shows the training bunk's real staff: keep it blurred from first paint until filtered.
+      await page.context().addInitScript(() => {
+        if (location.pathname !== '/password') return;
+        document.addEventListener('DOMContentLoaded', () => {
+          const s = document.createElement('style');
+          s.id = '__vblur';
+          s.textContent = '#username { filter: blur(6px); }';
+          document.head.appendChild(s);
+        });
+      });
+      await h.say('To change your password, open Administration, then Password Reset.', 300);
+      await h.tap(sectionTitle(/administration/i), 700);
+      await h.tap('.sidebar a[href="/password"]', 0);
+      await page.waitForURL(/\/password/);
+      await page.waitForLoadState('networkidle');
+      await h.pause(600);
+      // The training bunk's staff are real people: filter the list to the owner before it is seen up close.
+      await h.say('Type your name to find it, and pick it in the list.', 300);
+      await h.type('#userSearch', 'DEMO OWNER', 70);
+      await h.pause(300);
+      await page.evaluate(() => document.getElementById('__vblur')?.remove());
+      await h.pause(300);
+      const me = await page.locator('#username option').evaluateAll((os) => (os.find((o) => /DEMO OWNER/i.test(o.textContent)) || os.find((o) => o.value)).value);
+      await h.point('#username', 500);
+      await page.locator('#username').selectOption(me);
+      await h.pause(900);
+      await h.say('Type the new password twice, then click Reset Password. Sign in again with the new password.', 300);
+      await h.type('#new-password', 'Bunk@2026', 80);
+      await h.type('#confirm-password', 'Bunk@2026', 80);
+      await h.point(page.locator('button[type=submit]', { hasText: 'Reset Password' }), 1600);
+      await h.say('Change it the first time you sign in, and keep it to yourself. As the owner, you can reset your staff\'s passwords here too.', 3400);
+      await page.locator('#new-password').fill('');
+      await page.locator('#confirm-password').fill('');
+      // This page has no top bar: back to the home page for the Help button.
+      await Promise.all([page.waitForURL(/\/home|\/$/), h.tap(page.getByRole('link', { name: 'Back to Home' }).or(page.getByRole('button', { name: 'Back to Home' })).first(), 0)]);
+      await page.waitForLoadState('networkidle');
+      await h.pause(600);
 
       await h.say('Stuck? Click Help at the top for step-by-step videos like this one.', 300);
+      // Help opens in the last language chosen (Tamil by default): show it in this video's language.
+      await page.evaluate((l) => { try { localStorage.setItem('helpVideoLang', l); } catch (e) { /* ignore */ } }, LANG || 'en');
       await h.tap('a[href="/help"]', 0);
       await page.waitForURL(/\/help/);
       await page.waitForLoadState('networkidle');
@@ -1639,7 +1654,7 @@ const VIDEOS = {
       await h.show(page.locator('.mhome-section').first(), 2600);
       await h.say('Tap "more" to see the rest of a section.', 400);
       await h.tap(page.locator('.mhome-section').first().locator('.mhome-more'), 1800);
-      for (const re of [/^\s*transactions\s*$/i, /^\s*reports\s*$/i, /^\s*masters\s*$/i, /^\s*accounting\s*$/i]) {
+      for (const re of [/^\s*transactions\s*$/i, /^\s*reports\s*$/i, /^\s*setup\s*$/i, /^\s*accounting\s*$/i]) {
         const sec = page.locator('.mhome-section', { has: page.locator('.mhome-section-title', { hasText: re }) }).first();
         if (!(await sec.count())) continue;
         const name = (await sec.locator('.mhome-section-title').textContent()).trim();

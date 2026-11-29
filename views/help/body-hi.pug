@@ -1,5 +1,5 @@
 //- Help page text, Hindi (same page as body-en.pug). Spoken Hindi like the voiceover; words on the screen
-//- (Add New, Masters → Users, ...) stay in English letters; the bunk is "पंप". Section ids are prefixed hi-.
+//- (Add New, Setup → Users, ...) stay in English letters; the bunk is "पंप". Section ids are prefixed hi-.
 .card.help-toc.mb-4
   .card-body
     strong विषय-सूची
@@ -80,7 +80,7 @@ section#hi-intro
       strong Reports
       | : customer balances और statements, reconciliation, GST, sales और stock।
     li
-      strong Masters
+      strong Setup
       | : users, products, customers, digital payments, banks और employees।
     li
       strong Accounting
@@ -88,6 +88,17 @@ section#hi-intro
     li
       strong Administration
       | : support tickets और password reset।
+  h3 अपना password बदलें
+  ol.help-steps
+    li
+      strong Administration → Password Reset
+      |  खोलें।
+    li Search box में अपना नाम type करें और list में उसे चुनें। (Owner को staff के नाम भी दिखते हैं, और उनके password भी यहीं reset हो सकते हैं।)
+    li
+      | नया password दो बार type करें और
+      strong  Reset Password
+      |  पर click करें। फिर नए password से दोबारा sign in करें।
+    li PetroMath का दिया password पहली बार sign in करते ही बदल दें, और किसी को न बताएँ।
 
 section#hi-phone-app
   h2 3. अपने phone पर PetroMath install करें
@@ -148,7 +159,7 @@ section#hi-add-user
     |  डालें), हम उस role का access जोड़ या हटा देंगे।
   ol.help-steps
     li
-      strong Masters → Users
+      strong Setup → Users
       |  खोलें और
       strong  Add User
       |  पर click करें।
@@ -180,7 +191,7 @@ section#hi-add-product
   p Lubes, coolant और कोई भी दूसरा item जो आप बेचते हैं। Fuels (MS, HSD आदि) PetroMath team आपके tanks और nozzles के साथ set up करती है।
   ol.help-steps
     li
-      strong Masters → Products
+      strong Setup → Products
       |  खोलें और
       strong  Add Product
       |  पर click करें।
@@ -216,7 +227,7 @@ section#hi-add-customer
   p Customers owner (Admin login) जोड़ते हैं।
   ol.help-steps
     li
-      strong Masters → Customers
+      strong Setup → Customers
       |  खोलें और
       strong  Add Customer
       |  पर click करें।
@@ -627,7 +638,7 @@ section#hi-customer-phone
   h3 जानने लायक
   ul
     li Customer को सिर्फ़ अपने bills और payments दिखते हैं।
-    li Password भूल जाएँ, तो Masters → Customers में उनके login के पास Reset Password इस्तेमाल करें।
+    li Password भूल जाएँ, तो Setup → Customers में उनके login के पास Reset Password इस्तेमाल करें।
 
 section#hi-accounting
   h2 16. Accounts बनाएँ, Profit &amp; Loss देखें
