@@ -33,17 +33,19 @@ const LANG = (process.argv.find((a) => a.startsWith('--lang=')) || '').slice(7) 
 const CAPTIONS_ONLY = process.argv.includes('--captions');
 // Each language has its own native voice: ELEVENLABS_VOICE_ID_HI etc.; ELEVENLABS_VOICE_ID (Mangai) is Tamil's.
 // Hindi default: library voice "Kanika" (H6QPv2pQZDcGqLwDTIJQ), a Hindi narrator.
+// English (--lang=en): Mangai too. The owner found Kanika's English accent foreign, Mangai's South Indian English
+// right (2026-11-28). English speaks the captions as they are (no voice/en.json) and writes <name>.mp4.
 const VOICE_ID = (LANG && process.env[`ELEVENLABS_VOICE_ID_${LANG.toUpperCase()}`])
   || (LANG === 'hi' ? 'H6QPv2pQZDcGqLwDTIJQ' : process.env.ELEVENLABS_VOICE_ID);
 const ELEVEN = !!(process.env.ELEVENLABS_API_KEY && VOICE_ID);
 const VOICE = ELEVEN
   ? { provider: 'elevenlabs', voice: VOICE_ID, model: process.env.ELEVENLABS_MODEL || 'eleven_v4' }
   : { model: 'bulbul:v3', speaker: process.env.VOICE_SPEAKER || 'ishita', temperature: 0.8, pace: 1.1 };
-const SCRIPT = LANG ? JSON.parse(fs.readFileSync(path.join(__dirname, 'voice', `${LANG}.json`), 'utf8')) : null;
+const SCRIPT = LANG && LANG !== 'en' ? JSON.parse(fs.readFileSync(path.join(__dirname, 'voice', `${LANG}.json`), 'utf8')) : null;
 const voiceFile = (speech) => path.join(OUT, 'voice', LANG,
   `${require('crypto').createHash('sha1').update(`${JSON.stringify(VOICE)}|${speech}`).digest('hex').slice(0, 16)}.mp3`);
 const lineOf = (text) => {
-  const line = SCRIPT[text];
+  const line = LANG === 'en' ? text : SCRIPT[text];
   if (!line) throw new Error(`No ${LANG} line in voice/${LANG}.json for: ${JSON.stringify(text)}`);
   const l = typeof line === 'string' ? { said: line, speech: line } : { said: line.show, speech: line.say };
   // Sarvam said "PetroMath" as "petromaaat"; owner picked the spelling "Petromath" for it (2026-11-11).
@@ -75,7 +77,11 @@ async function ttsBytes(speech) {
 // Only the lines of the videos being recorded (voice/order.json) that have no hand-made clip.
 async function makeVoice(videos) {
   const order = JSON.parse(fs.readFileSync(path.join(__dirname, 'voice', 'order.json'), 'utf8'));
-  const lines = [...new Set(videos.flatMap((v) => order[v] || Object.keys(SCRIPT).filter((k) => !k.startsWith('_'))))];
+  const lines = [...new Set(videos.flatMap((v) => {
+    if (order[v]) return order[v];
+    if (!SCRIPT) throw new Error(`No line order for ${v}: run record.js --captions ${v}, then voice-import.js order ${v}`);
+    return Object.keys(SCRIPT).filter((k) => !k.startsWith('_'));
+  }))];
   fs.mkdirSync(path.join(OUT, 'voice', LANG), { recursive: true });
   for (const text of lines) {
     const { said, speech } = lineOf(text);
@@ -1924,9 +1930,17 @@ const VIDEOS = {
       // ── Employee Advance (optional tab) ──
       await h.say('Employee Advance: cash given to staff from the shift: salary advance or salary paid.', 500);
       await h.tap(page.getByRole('button', { name: 'Add Advance' }), 500);
+      await page.waitForLoadState('networkidle'); // the background autosave of the last tab can redraw this row
       await h.point('#employee-advance-type-0', 900);
       await h.pick('#employee-advance-employee-0', 'RAJESH P', 400);
-      await h.type('#employee-advance-amt-0', '500');
+      // The amount has been wiped once in a while (an autosave redraw just after typing): type it again if so.
+      for (let i = 0; i < 3; i++) {
+        await h.type('#employee-advance-amt-0', '500');
+        await page.waitForLoadState('networkidle');
+        await h.pause(400);
+        if (await page.locator('#employee-advance-amt-0').inputValue() === '500') break;
+        console.log('  employee advance amount was cleared; typing it again');
+      }
       await page.keyboard.press('Tab');
       await h.say("It is taken out of the shift's cash and goes to the employee's ledger.", 2600);
       await h.next('#new_employee_advance');
@@ -2208,7 +2222,7 @@ async function record(browser, name) {
       fs.writeFileSync(path.join(OUT, 'captions', `${name}.json`), JSON.stringify(h.marks.said, null, 2));
       console.log(`${name}: ${h.marks.said.length} captions`);
     } else if (ok && frames.length) {
-      const mp4 = path.join(PUBLIC, LANG ? `${name}.${LANG}.mp4` : `${name}.mp4`);
+      const mp4 = path.join(PUBLIC, LANG && LANG !== 'en' ? `${name}.${LANG}.mp4` : `${name}.mp4`);
       toMp4(dir, frames, mp4, h.marks, total, v.phone ? PHONE.outWidth : VIEW.width);
       const kb = Math.round(fs.statSync(mp4).size / 1024);
       console.log(`${name}: ${mp4} (${kb} KB, ${Math.round(total - h.marks.start)} s, ${frames.length} frames)`);
