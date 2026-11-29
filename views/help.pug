@@ -7,12 +7,17 @@ mixin howVideo(name, label, phone, lang)
   - const src = (l) => { const f = name + (l === 'en' ? '' : '.' + l); return { mp4: `/videos/${f}.mp4?v=${videoV[f + '.mp4'] || ''}`, jpg: `/videos/${f}.jpg?v=${videoV[f + '.jpg'] || ''}`, share: 'https://wa.me/?text=' + encodeURIComponent('PetroMath: ' + label + ' ' + origin + '/videos/' + f + '.mp4') }; }
   - const en = src('en'), ta = videoV[name + '.ta.mp4'] ? src('ta') : null, hi = videoV[name + '.hi.mp4'] ? src('hi') : null;
   - const first = (lang === 'ta' && ta) || (lang === 'hi' && hi) || en;
-  figure.help-video(class=phone ? 'phone' : undefined data-en=JSON.stringify(en) data-ta=ta ? JSON.stringify(ta) : undefined data-hi=hi ? JSON.stringify(hi) : undefined)
-    video(src=first.mp4 poster=first.jpg controls playsinline preload="none")
+  //- Only the title-card picture loads with the page (lazily, as it scrolls near); the video itself is
+  //- made when the play button is tapped, so 48 players don't all start loading at once.
+  figure.help-video(class=phone ? 'phone' : undefined data-mp4=first.mp4)
+    button.help-play(type='button' aria-label=ui[0] + ': ' + label)
+      img(src=first.jpg alt='' loading='lazy' decoding='async')
+      span.help-play-icon(aria-hidden='true')
     figcaption
       span
         strong #{ui[0]}: #{label}
-        span.badge.badge-light.border.ml-2.help-en-only(hidden) #{ui[1]}
+        if lang && lang !== 'en' && first === en
+          span.badge.badge-light.border.ml-2 #{ui[1]}
       a.help-share(href=first.share target='_blank' rel='noopener')
         i.bi.bi-whatsapp.me-1
         | #{ui[2]}
@@ -30,9 +35,23 @@ block content
     .help-page h2 { font-size: 1.35rem; margin-bottom: .75rem; color: #111827; }
     .help-page h3 { font-size: 1.05rem; margin-top: 1.25rem; color: #111827; }
     .help-video { margin: 0 0 1.25rem; }
-    .help-video video { width: 100%; max-width: 960px; aspect-ratio: 16 / 9; background: #111; border-radius: 8px; display: block; }
+    .help-video video, .help-play { width: 100%; max-width: 960px; aspect-ratio: 16 / 9; background: #0f172a; border-radius: 8px; display: block; }
     .help-video.phone { max-width: 360px; }
-    .help-video.phone video { aspect-ratio: 720 / 1504; }
+    .help-video.phone video, .help-video.phone .help-play { aspect-ratio: 720 / 1504; }
+    /* Before play: the title card with a big play button. After tapping: a spinner until the video starts. */
+    .help-play { position: relative; padding: 0; border: 0; overflow: hidden; cursor: pointer; }
+    .help-play img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .help-play-icon { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%;
+      background: rgba(250, 204, 21, .95); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); transition: transform .15s; }
+    .help-play-icon::after { content: ''; position: absolute; left: 30px; top: 22px; border-style: solid; border-width: 16px 0 16px 26px;
+      border-color: transparent transparent transparent #111827; }
+    .help-play:hover .help-play-icon, .help-play:focus-visible .help-play-icon { transform: scale(1.08); }
+    .help-spinner { display: none; position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+      border: 5px solid rgba(255, 255, 255, .35); border-top-color: #facc15; background: rgba(15, 23, 42, .55); animation: help-spin .8s linear infinite; }
+    .help-video .help-video-wrap { position: relative; }
+    .help-video .help-video-wrap .help-spinner { pointer-events: none; }
+    .help-video.buffering .help-video-wrap .help-spinner { display: block; }
+    @keyframes help-spin { to { transform: rotate(360deg); } }
     .help-video figcaption { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 2px; font-size: .95rem; }
     /* Steps: numbered yellow circles */
     .help-page ol.help-steps { list-style: none; counter-reset: step; padding-left: 0; }
@@ -118,20 +137,46 @@ block content
           b.classList.toggle('active', on);
           b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
-        document.querySelectorAll('figure.help-video').forEach(function (fig) {
-          var copy = l === 'en' ? null : fig.getAttribute('data-' + l);
-          var s = JSON.parse(copy || fig.getAttribute('data-en'));
-          var v = fig.querySelector('video');
-          if (v.getAttribute('src') !== s.mp4) {
-            v.pause();
-            v.setAttribute('src', s.mp4);
-            v.setAttribute('poster', s.jpg);
-            v.load();
-          }
-          fig.querySelector('.help-share').setAttribute('href', s.share);
-          fig.querySelector('.help-en-only').hidden = !(l !== 'en' && !copy);
+        // Each language's text has its own videos; a video left playing in the hidden text would keep talking
+        pauseAll(null);
+      }
+      function pauseAll(except) {
+        document.querySelectorAll('figure.help-video video').forEach(function (v) {
+          if (v !== except && !v.paused) v.pause();
         });
       }
+      var isIPhone = /iPhone|iPod/.test(navigator.userAgent);
+      // Tap the title card: make the video there and start it. Spinner until it plays, and again
+      // whenever it stops to load more.
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('figure.help-video .help-play');
+        if (!btn) return;
+        var fig = btn.closest('figure.help-video');
+        var img = btn.querySelector('img');
+        var v = document.createElement('video');
+        v.controls = true;
+        v.preload = 'auto';
+        v.poster = img ? img.currentSrc || img.src : '';
+        // iPhone: a wide video without playsinline opens in the iPhone's own player, which turns with the phone
+        if (!(isIPhone && !fig.classList.contains('phone'))) { v.setAttribute('playsinline', ''); v.playsInline = true; }
+        v.src = fig.getAttribute('data-mp4');
+        var wrap = document.createElement('div');
+        wrap.className = 'help-video-wrap';
+        var spin = document.createElement('span');
+        spin.className = 'help-spinner';
+        spin.setAttribute('aria-hidden', 'true');
+        wrap.appendChild(v);
+        wrap.appendChild(spin);
+        btn.replaceWith(wrap);
+        fig.classList.add('buffering');
+        ['playing', 'pause', 'ended', 'error'].forEach(function (ev) {
+          v.addEventListener(ev, function () { fig.classList.remove('buffering'); });
+        });
+        v.addEventListener('waiting', function () { fig.classList.add('buffering'); });
+        pauseAll(v);
+        var p = v.play();
+        if (p && p.catch) p.catch(function () { fig.classList.remove('buffering'); /* blocked: the controls are there to press play */ });
+      });
       document.querySelectorAll('.help-lang button').forEach(function (b) {
         b.addEventListener('click', function () {
           lang = b.getAttribute('data-lang');
@@ -146,9 +191,7 @@ block content
       // 'play' doesn't bubble, so listen in the capture phase.
       document.addEventListener('play', function (e) {
         if (e.target.tagName !== 'VIDEO') return;
-        document.querySelectorAll('figure.help-video video').forEach(function (v) {
-          if (v !== e.target && !v.paused) v.pause();
-        });
+        pauseAll(e.target);
       }, true);
 
       // Phones: a desktop (landscape) video goes full screen and turns sideways when it starts, and the
@@ -164,14 +207,9 @@ block content
         return el && el.tagName === 'VIDEO' && el.closest('figure.help-video') && !el.closest('figure.help-video.phone');
       }
       // iPhone: a page can't go full screen from the 'play' event (not counted as the tap), but a
-      // video without playsinline opens in the iPhone's own player on tap, which turns with the phone.
-      // (Detect iPhone by name: newer iPhones may list requestFullscreen yet refuse it for a video.)
-      var isIPhone = /iPhone|iPod/.test(navigator.userAgent);
-      if (isIPhone) {
-        document.querySelectorAll('figure.help-video video').forEach(function (v) {
-          if (isWideVideo(v)) { v.removeAttribute('playsinline'); v.playsInline = false; }
-        });
-      }
+      // video without playsinline (left off when the tap makes it, above) opens in the iPhone's own
+      // player, which turns with the phone. (Detect iPhone by name: newer iPhones may list
+      // requestFullscreen yet refuse it for a video.)
       document.addEventListener('play', function (e) {
         var v = e.target;
         if (!isWideVideo(v) || fsElement()) return;
