@@ -1559,7 +1559,8 @@ body.phone-nav:not(.has-viewport) .mobile-home-btn {
 body.phone-nav:not(.has-viewport) .breadcrumb-nav {
   font-size: 28px;
 }
-body.phone-nav:not(.has-viewport) .logout-btn {
+body.phone-nav:not(.has-viewport) .logout-btn,
+body.phone-nav:not(.has-viewport) .help-btn {
   font-size: 26px;
   padding: 14px 24px;
 }
@@ -1609,6 +1610,28 @@ body.phone-nav:not(.has-viewport) .logout-btn {
   font-size: 14px;
   color: #495057;
 }
+
+/* Help: solid, same size as Logout, so it is easy to spot on every page */
+.help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #0d6efd;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 4px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.2s ease;
+}
+.help-btn:hover, .help-btn:focus {
+  background: #0b5ed7;
+  color: #fff;
+  text-decoration: none;
+}
+.help-btn i { font-size: 1.1em; }
 
 .logout-btn {
   background: #dc3545;
