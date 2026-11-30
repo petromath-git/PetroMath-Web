@@ -222,7 +222,13 @@ security.secureApp(app);
 // would break them; tightening CSP needs to happen alongside fixing that
 // inline-script pattern, not here.
 const helmet = require('helmet');
-app.use(helmet({ contentSecurityPolicy: false }));
+// Referrer-Policy 'same-origin' (helmet default is 'no-referrer'): the top-bar
+// Back button (tkt #498) needs document.referrer to know the user came from
+// another PetroMath page. Still sends nothing to outside sites.
+app.use(helmet({
+    contentSecurityPolicy: false,
+    referrerPolicy: { policy: 'same-origin' }
+}));
 
 
 // Server-Timing: tells the browser how much of each request was spent inside the
@@ -266,6 +272,15 @@ if (require('fs').existsSync(distPath)) {
     app.use(express.static(distPath, { maxAge: '7d' }));
 }
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
+
+// App pages (everything past the static files above) must never come back from
+// the browser's cache on Back: a stale copy of a DRAFT shift page would show
+// editable fields after the shift was closed. Routes that set their own
+// Cache-Control later (PDF downloads etc.) still override this.
+app.use(function (req, res, next) {
+    res.set('Cache-Control', 'no-store');
+    next();
+});
 
 
 const vehicleRoutes = require('./routes/vehicle-routes'); 

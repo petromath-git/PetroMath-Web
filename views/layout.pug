@@ -240,11 +240,12 @@ html
             if hasMobileHome
               a.mobile-home-btn(href="/m" aria-label="Home" title="Home")
                 i.bi.bi-grid-fill
-            //- Desktop only (CSS) — Back / Home on every page (tkt #498): the installed
-            //- desktop app window has no browser back button. Phones keep the tile Home button.
-            button.page-nav-btn#pageBackBtn(type="button" title="Back to previous page" onclick="pmGoBack()")
-              i.bi.bi-arrow-left
-              span.page-nav-label Back
+            //- Desktop only (CSS) — Home on every page (tkt #498). Phones keep the tile Home button.
+            //- Back button hidden for now (2026-11-30, user request); pmGoBack() is kept below.
+            //- To bring it back, restore:
+            //-   button.page-nav-btn#pageBackBtn(type="button" title="Back to previous page" onclick="pmGoBack()")
+            //-     i.bi.bi-arrow-left
+            //-     span.page-nav-label Back
             a.page-nav-btn#pageHomeBtn(href="/" title="Go to Home")
               i.bi.bi-house-door
               span.page-nav-label Home
@@ -256,8 +257,8 @@ html
             .user-info
               small Logged in as 
               strong #{user.Person_Name}
-            a.btn.btn-sm.btn-outline-secondary(href='/help' title='How to use PetroMath')
-              i.bi.bi-question-circle.me-1
+            a.help-btn(href='/help' title='Help & how-to videos')
+              i.bi.bi-play-circle-fill
               | Help
             a.logout-btn(href='/logout') Logout
 
@@ -302,6 +303,12 @@ html
       block content
 
     script.
+      // Page restored from the browser's back/forward memory: reload it from the
+      // server so it shows current data (e.g. a shift closed since this copy).
+      window.addEventListener('pageshow', function (e) {
+        if (e.persisted) window.location.reload();
+      });
+
       // Back button (tkt #498): go to the previous PetroMath page; if we came
       // from outside the app (or opened the page directly), go Home instead.
       function pmGoBack() {
