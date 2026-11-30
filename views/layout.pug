@@ -240,11 +240,12 @@ html
             if hasMobileHome
               a.mobile-home-btn(href="/m" aria-label="Home" title="Home")
                 i.bi.bi-grid-fill
-            //- Desktop only (CSS) — Back / Home on every page (tkt #498): the installed
-            //- desktop app window has no browser back button. Phones keep the tile Home button.
-            button.page-nav-btn#pageBackBtn(type="button" title="Back to previous page" onclick="pmGoBack()")
-              i.bi.bi-arrow-left
-              span.page-nav-label Back
+            //- Desktop only (CSS) — Home on every page (tkt #498). Phones keep the tile Home button.
+            //- Back button hidden for now (2026-11-30, user request); pmGoBack() is kept below.
+            //- To bring it back, restore:
+            //-   button.page-nav-btn#pageBackBtn(type="button" title="Back to previous page" onclick="pmGoBack()")
+            //-     i.bi.bi-arrow-left
+            //-     span.page-nav-label Back
             a.page-nav-btn#pageHomeBtn(href="/" title="Go to Home")
               i.bi.bi-house-door
               span.page-nav-label Home
