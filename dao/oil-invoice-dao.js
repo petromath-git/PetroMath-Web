@@ -247,6 +247,7 @@ const OilInvoiceDao = {
     `, { ids }) : Promise.resolve([]),
 
     // IOCL fuel invoices in Tank Receipts dated in a period, with whether any LFR invoice lists them.
+    // MS/HSD only: LFR is not charged on CNG (tkt #509). Old invoices have no fuel_category and are MS/HSD.
     getTankInvoicesInPeriod: (locationCode, supplierId, fromDate, toDate) => select(`
         SELECT ti.id, DATE_FORMAT(ti.invoice_date, '%Y-%m-%d') AS invoice_date, ti.invoice_number, ti.total_invoice_amount,
                (SELECT SUM(d.quantity) FROM t_tank_invoice_dtl d WHERE d.invoice_id = ti.id) AS kl,
@@ -255,6 +256,7 @@ const OilInvoiceDao = {
                        WHERE i.location_code = ti.location_id AND i.charge_code = 'LFR' AND l.purchase_invoice_no = ti.invoice_number) AS on_lfr
         FROM t_tank_invoice ti
         WHERE ti.location_id = :locationCode AND ti.supplier_id = :supplierId
+          AND IFNULL(ti.fuel_category, '') <> 'CNG'
           AND ti.invoice_date BETWEEN :fromDate AND :toDate
         ORDER BY ti.invoice_date, ti.invoice_number
     `, { locationCode, supplierId, fromDate, toDate }),
