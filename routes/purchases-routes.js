@@ -23,4 +23,7 @@ router.get('/cng-invoices/upload', isLoginEnsured, (req, res, next) => purchases
 router.post('/cng-invoices/import', isLoginEnsured, cngUpload.single('invoicePdf'),
     (req, res, next) => purchasesController.importCngInvoice(req, res, next));
 
+// CNG reconciliation (tkt #508): meter sales vs IOCL's daily invoices and 15-day true-ups
+router.get('/cng-reconciliation', isLoginEnsured, (req, res, next) => purchasesController.getCngReconciliation(req, res, next));
+
 module.exports = router;
