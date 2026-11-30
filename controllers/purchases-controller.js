@@ -8,6 +8,7 @@ const dateFormat = require('dateformat');
 const DocumentStoreDao = require('../dao/document-store-dao');
 const { tempInvoiceStore } = require('./tank-receipt-controller');
 const CngInvoiceService = require('../services/cng-invoice-service');
+const CngReconService = require('../services/cng-recon-service');
 
 module.exports = {
 
@@ -186,6 +187,45 @@ module.exports = {
                 mobileReady: true,
                 user: req.user,
                 cngProduct
+            });
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    // CNG reconciliation (tkt #508). Period = whole months (?from=YYYY-MM&to=YYYY-MM), default the
+    // last three months, so every 15-day cycle is complete.
+    getCngReconciliation: async (req, res, next) => {
+        try {
+            const locationCode = req.user.location_code;
+            const ym = s => (/^\d{4}-\d{2}$/.test(s || '') ? s : null);
+            const now = new Date();
+            const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const back2 = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+            let fromMonth = ym(req.query.from) || `${back2.getFullYear()}-${String(back2.getMonth() + 1).padStart(2, '0')}`;
+            let toMonth = ym(req.query.to) || thisMonth;
+            if (fromMonth > toMonth) [fromMonth, toMonth] = [toMonth, fromMonth];
+            // at most 12 months
+            const [fy, fm] = fromMonth.split('-').map(Number);
+            const [ty, tm] = toMonth.split('-').map(Number);
+            if ((ty - fy) * 12 + (tm - fm) > 11) {
+                const f = new Date(ty, tm - 12, 1);
+                fromMonth = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`;
+            }
+            const fromDate = `${fromMonth}-01`;
+            const lastDay = new Date(ty, tm, 0).getDate();
+            let toDate = `${toMonth}-${String(lastDay).padStart(2, '0')}`;
+            const today = `${thisMonth}-${String(now.getDate()).padStart(2, '0')}`;
+            if (toDate > today) toDate = today;
+
+            const recon = await CngReconService.getReconciliation(locationCode, fromDate, toDate);
+            if (!recon.product) return res.status(404).send(`${locationCode} has no CNG product, so there is nothing to reconcile.`);
+            res.render('cng-reconciliation', {
+                title: 'CNG Reconciliation',
+                mobileReady: true,
+                user: req.user,
+                fromMonth, toMonth,
+                recon
             });
         } catch (err) {
             next(err);
