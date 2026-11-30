@@ -273,6 +273,15 @@ if (require('fs').existsSync(distPath)) {
 }
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
 
+// App pages (everything past the static files above) must never come back from
+// the browser's cache on Back: a stale copy of a DRAFT shift page would show
+// editable fields after the shift was closed. Routes that set their own
+// Cache-Control later (PDF downloads etc.) still override this.
+app.use(function (req, res, next) {
+    res.set('Cache-Control', 'no-store');
+    next();
+});
+
 
 const vehicleRoutes = require('./routes/vehicle-routes'); 
 const creditBillImportRoutes = require('./routes/credit-bill-import-routes');
