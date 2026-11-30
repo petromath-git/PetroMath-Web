@@ -222,7 +222,13 @@ security.secureApp(app);
 // would break them; tightening CSP needs to happen alongside fixing that
 // inline-script pattern, not here.
 const helmet = require('helmet');
-app.use(helmet({ contentSecurityPolicy: false }));
+// Referrer-Policy 'same-origin' (helmet default is 'no-referrer'): the top-bar
+// Back button (tkt #498) needs document.referrer to know the user came from
+// another PetroMath page. Still sends nothing to outside sites.
+app.use(helmet({
+    contentSecurityPolicy: false,
+    referrerPolicy: { policy: 'same-origin' }
+}));
 
 
 // Server-Timing: tells the browser how much of each request was spent inside the
