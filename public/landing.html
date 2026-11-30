@@ -66,6 +66,9 @@
   .btn-dark { background: var(--navy); color: #fff; }
   .btn-dark:hover { background: var(--navy-2); transform: translateY(-1px); }
   .btn-sm { padding: 8px 14px; font-size: 0.82rem; }
+  .btn-help { background: #fff; color: var(--navy); gap: 7px; }
+  .btn-help:hover { background: #eef1f5; transform: translateY(-1px); box-shadow: 0 8px 20px rgba(255,255,255,0.18); }
+  .btn-help svg { width: 18px; height: 18px; flex-shrink: 0; color: #e0352b; }
 
   .nav-actions { display: flex; align-items: center; gap: 10px; }
 
@@ -303,7 +306,13 @@
     header.nav .brand span { display: none; }
     .nav-actions { gap: 8px; }
     .btn-sm { padding: 7px 10px; font-size: 0.76rem; }
-    .nav-actions .btn-primary { padding: 9px 16px; font-size: 0.85rem; }
+    .nav-actions { gap: 6px; }
+    .nav-actions .btn-primary,
+    .nav-actions .btn-help { padding: 8px 12px; font-size: 0.84rem; }
+    .btn-help { gap: 5px; }
+    .btn-help svg { width: 16px; height: 16px; }
+    .hide-phone { display: none; }
+    .brand img { width: 30px; height: 30px; }
   }
 </style>
 </head>
@@ -320,10 +329,13 @@
       <a href="#workflow">How it works</a>
       <a href="#showcase">Built for pumps</a>
       <a href="#contact">Contact</a>
-      <a href="/help">Help</a>
     </nav>
     <div class="nav-actions">
-      <a class="btn btn-ghost btn-sm" href="/dealer-leads">Contact Form</a>
+      <a class="btn btn-help" href="/help" title="Help &amp; how-to videos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M10 8l6 4-6 4z" fill="#fff"/></svg>
+        Help
+      </a>
+      <a class="btn btn-ghost btn-sm" href="/dealer-leads">Contact<span class="hide-phone">&nbsp;Form</span></a>
       <a class="btn btn-primary" href="/login">Sign in</a>
     </div>
   </div>
