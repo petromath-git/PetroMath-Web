@@ -1,0 +1,219 @@
+extends layout
+include mixins/card-toggle-mobile
+
+//- CNG reconciliation (tkt #508): CNG sold (nozzle meters) vs what IOCL billed (daily invoices)
+//- and credited ("CANCELLATION OF INVOICE"), per 15-day cycle. Built by services/cng-recon-service.js.
+block content
+    -
+        const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+        const fmtDate = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return `${d}-${MON[Number(m) - 1]}-${y}`; };
+        const fmtShort = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return `${d}-${MON[Number(m) - 1]}`; };
+        const fmtKg = n => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fmtAmt = n => n == null ? '—' : Number(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+        const fmtDiff = n => { const v = Number(n || 0); if (Math.abs(v) < 0.005) return '0.00'; return (v > 0 ? '+' : '−') + fmtKg(Math.abs(v)); };
+        const fmtDiffAmt = n => { if (n == null) return '—'; const v = Number(n); if (Math.abs(v) < 0.5) return '0'; return (v > 0 ? '+' : '−') + fmtAmt(Math.abs(v)); };
+        const diffCls = n => { const v = Number(n || 0); return Math.abs(v) < 1 ? 'text-success' : (v > 0 ? 'text-danger' : 'text-primary'); };
+        const cycleName = c => `${fmtShort(c.from)} to ${fmtDate(c.to)}`;
+        const r = recon;
+        const ch = r.checks;
+        const checkCount = ch.mistagged.length + ch.sapNoPdf.length + ch.pdfNotInSap.length + ch.creditsByRate.length;
+    style.
+        .cng-recon .kpi { border: 1px solid #dee2e6; border-radius: .5rem; padding: .5rem .75rem; background: #fff; min-width: 9rem; }
+        .cng-recon .kpi .lbl { font-size: .72rem; text-transform: uppercase; color: #6c757d; letter-spacing: .02em; }
+        .cng-recon .kpi .val { font-size: 1.1rem; font-weight: 600; }
+        .cng-recon .doc-list { font-size: .78rem; color: #6c757d; }
+        .cng-recon .doc-list .cr { color: #0b7a3e; }
+        .cng-recon tr.cycle-row { cursor: pointer; }
+        .cng-recon tr.cycle-row td:first-child::before { content: '▸ '; color: #6c757d; }
+        .cng-recon tr.cycle-row.open td:first-child::before { content: '▾ '; }
+        .cng-recon tr.day-row { display: none; background: #fbfbfd; }
+        .cng-recon tr.day-row.show { display: table-row; }
+        .cng-recon tr.day-row td:first-child { padding-left: 1.5rem; }
+        @media (max-width: 767px) {
+            .cng-recon.container-fluid { padding: 0 .5rem; }
+            .cng-recon .kpi { min-width: 46%; }
+            .cng-recon tr.day-row.show { display: block; }
+        }
+    div.container-fluid.mt-3.cng-recon
+        div.d-flex.flex-wrap.align-items-center.mb-2
+            h5.mb-0.mr-3
+                a.text-secondary(href='/lubes-invoice-home') Purchases
+                span.text-muted  /
+                | CNG Reconciliation
+
+        form.form-row.align-items-end.mb-2(method='get' action='/purchases/cng-reconciliation')
+            div.form-group.col-6.col-md-auto.mb-2
+                label.small.mb-0(for='from') From month
+                input#from.form-control.form-control-sm(type='month' name='from' value=fromMonth)
+            div.form-group.col-6.col-md-auto.mb-2
+                label.small.mb-0(for='to') To month
+                input#to.form-control.form-control-sm(type='month' name='to' value=toMonth)
+            div.form-group.col-auto.mb-2
+                button.btn.btn-sm.btn-primary(type='submit') Go
+
+        details.small.text-muted.mb-3
+            summary How this is worked out
+            div.mt-1
+                p.mb-1
+                    | IOCL bills a fixed quantity every day and, every 15 days, compares what it billed with what the bunk sold.
+                    | A short fall comes as an extra invoice; an excess comes as a #[strong CANCELLATION OF INVOICE] credit.
+                ul.mb-1.pl-3
+                    li #[strong Sold] = CNG nozzle meters (closing − opening − testing) from the shift closings.
+                    li #[strong Billed] = IOCL invoices in the SAP statement; kg from the invoice PDF. Days after the last SAP statement row use the PDFs.
+                    li #[strong Credited] = CANCELLATION OF INVOICE credits; kg from the invoice of the same amount, else amount ÷ that day's rate.
+                    li #[strong Over / (under) billed] = Billed − Credited − Sold. #[span.text-danger + means IOCL billed more than was sold], #[span.text-primary − means less].
+                p.mb-0
+                    | IOCL settles a cycle a few days after it ends, so one cycle can look over-billed and the next under-billed.
+                    | Watch the #[strong Running] column: it should come back near zero after each settlement.
+
+        if !r.oilAccounts.length
+            div.alert.alert-warning.small No IOCL SAP account is set up for this bunk, so only the invoice PDFs are used.
+        else if r.lastSapDate && r.lastSapDate < r.toDate
+            div.alert.alert-info.small.py-2
+                | The SAP statement is uploaded up to #[strong= fmtDate(r.lastSapDate)]. Invoices after that date are taken from the PDFs.
+
+        //- Totals
+        - const t = r.totals
+        div.d-flex.flex-wrap.mb-3(style='gap:.5rem')
+            div.kpi
+                div.lbl Sold (kg)
+                div.val= fmtKg(t.soldKg)
+            div.kpi
+                div.lbl Billed (kg)
+                div.val= fmtKg(t.billedKg)
+            div.kpi
+                div.lbl Credited (kg)
+                div.val= fmtKg(t.creditKg)
+            div.kpi
+                div.lbl Net billed (kg)
+                div.val= fmtKg(t.netKg)
+            div.kpi
+                div.lbl Over / (under) billed
+                div.val(class=diffCls(t.diffKg))= fmtDiff(t.diffKg) + ' kg'
+                div.small(class=diffCls(t.diffKg))= '≈ ₹ ' + fmtDiffAmt(t.diffAmt)
+
+        div.table-responsive
+            table.table.table-sm.table-bordered.table-hover.m-stack.m-collapse.cng-recon-table
+                thead.thead-light
+                    tr
+                        th Cycle / Day
+                        th.text-right Sold (kg)
+                        th.text-right Billed (kg)
+                        th.text-right Credited (kg)
+                        th.text-right Net billed (kg)
+                        th.text-right Over / (under) kg
+                        th.text-right Running kg
+                        th.text-right ≈ ₹
+                tbody
+                    each c, ci in r.cycles
+                        tr.cycle-row.font-weight-bold(data-cycle=ci)
+                            td.m-title(style='white-space:nowrap')
+                                = cycleName(c)
+                                if !c.complete
+                                    span.badge.badge-secondary.ml-1 part
+                                if c.missingSaleDays && c.days.some(x => x.date < r.toDate)
+                                    span.badge.badge-warning.ml-1(title='Days with no CNG sale in the closings')= c.missingSaleDays + ' day(s) no sale'
+                                if c.openShifts
+                                    span.badge.badge-warning.ml-1(title='Shift closings not closed yet')= c.openShifts + ' draft'
+                            td.m-only.m-summary(class=diffCls(c.diffKg))= fmtDiff(c.diffKg) + ' kg'
+                            td.text-right(data-label='Sold (kg)')= fmtKg(c.soldKg)
+                            td.text-right(data-label='Billed (kg)')
+                                = fmtKg(c.billedKg)
+                                span.small.text-muted.font-weight-normal= ` (${c.invCount})`
+                            td.text-right(data-label='Credited (kg)')
+                                = fmtKg(c.creditKg)
+                                if c.crCount
+                                    span.small.text-muted.font-weight-normal= ` (${c.crCount})`
+                            td.text-right(data-label='Net billed (kg)')= fmtKg(c.netKg)
+                            td.text-right(data-label='Over / (under) kg' class=diffCls(c.diffKg))= fmtDiff(c.diffKg)
+                            td.text-right(data-label='Running kg' class=diffCls(c.runKg))= fmtDiff(c.runKg)
+                            td.text-right(data-label='≈ ₹' class=diffCls(c.diffKg))= fmtDiffAmt(c.diffAmt)
+                        each x in c.days
+                            tr.day-row.m-static(data-cycle=ci class=x.hasSale ? '' : 'text-muted')
+                                td(data-label='Day')
+                                    = fmtDate(x.date)
+                                    if x.docs.length
+                                        div.doc-list
+                                            each d in x.docs
+                                                if d.type === 'INV'
+                                                    div
+                                                        | Inv #{d.doc} · #{fmtKg(d.kg)} kg · ₹#{fmtAmt(d.amount)}
+                                                        if d.kgSource === 'RATE'
+                                                            span.text-warning(title='No invoice PDF: kg = amount ÷ rate')  (no PDF)
+                                                        if d.fromPdfOnly
+                                                            span(title='Not in the uploaded SAP statement yet')  (PDF)
+                                                else
+                                                    div.cr
+                                                        | Credit #{d.doc} · −#{fmtKg(d.kg)} kg · ₹#{fmtAmt(d.amount)}
+                                                        if d.matchedInvoice
+                                                            span.text-muted(title='kg taken from the invoice of the same amount')  (= inv #{d.matchedInvoice})
+                                                        else
+                                                            span.text-warning(title='No invoice of the same amount: kg = amount ÷ rate')  (by rate)
+                                td.text-right(data-label='Sold (kg)')
+                                    = x.hasSale ? fmtKg(x.soldKg) : 'no closing'
+                                    if x.openShifts
+                                        span.badge.badge-warning.ml-1 draft
+                                td.text-right(data-label='Billed (kg)')= x.billedKg ? fmtKg(x.billedKg) : ''
+                                td.text-right(data-label='Credited (kg)')= x.creditKg ? fmtKg(x.creditKg) : ''
+                                td.text-right(data-label='Net billed (kg)')= fmtKg(x.netKg)
+                                td.text-right(data-label='Over / (under) kg' class=diffCls(x.diffKg))= fmtDiff(x.diffKg)
+                                td.text-right(data-label='Running kg' class=diffCls(x.runKg))= fmtDiff(x.runKg)
+                                td
+                tfoot.bg-light
+                    tr.font-weight-bold.m-static
+                        td.m-title Total
+                        td.text-right(data-label='Sold (kg)')= fmtKg(t.soldKg)
+                        td.text-right(data-label='Billed (kg)')= fmtKg(t.billedKg)
+                        td.text-right(data-label='Credited (kg)')= fmtKg(t.creditKg)
+                        td.text-right(data-label='Net billed (kg)')= fmtKg(t.netKg)
+                        td.text-right(data-label='Over / (under) kg' class=diffCls(t.diffKg))= fmtDiff(t.diffKg)
+                        td.text-right(data-label='Running kg')
+                        td.text-right(data-label='≈ ₹' class=diffCls(t.diffKg))= fmtDiffAmt(t.diffAmt)
+        p.small.text-muted Tap a cycle to see its days and documents.
+
+        //- Document checks
+        h6.mt-4
+            | Documents to check
+            if checkCount
+                span.badge.badge-warning.ml-2= checkCount
+        if !checkCount
+            p.small.text-success Every CNG invoice in the SAP statement has its PDF, and every PDF is in the statement.
+        if ch.mistagged.length
+            div.card.mb-2.border-danger
+                div.card-body.py-2.small
+                    strong.text-danger Tagged to #{r.cngLedger} but not a CNG invoice
+                    div.text-muted These are left out of the reconciliation. Re-tag them in the SAP statement.
+                    each m in ch.mistagged
+                        div #{fmtDate(m.date)} · #{m.doc} · ₹#{fmtAmt(m.amount)} · entered as #{m.fuel === 'MS_HSD' ? 'MS/HSD' : m.fuel} invoice
+        if ch.sapNoPdf.length
+            div.card.mb-2
+                div.card-body.py-2.small
+                    strong CNG invoices in SAP with no PDF
+                    div.text-muted kg is worked out from the amount. Upload the PDF in Purchases › CNG Invoices for the exact quantity.
+                    each m in ch.sapNoPdf
+                        div #{fmtDate(m.date)} · #{m.doc} · ₹#{fmtAmt(m.amount)} · ≈ #{fmtKg(m.kg)} kg
+        if ch.pdfNotInSap.length
+            div.card.mb-2
+                div.card-body.py-2.small
+                    strong Invoice PDFs not debited in SAP
+                    div.text-muted Not counted as billed. Check with IOCL whether they were withdrawn.
+                    each m in ch.pdfNotInSap
+                        div #{fmtDate(m.date)} · #{m.doc} · #{fmtKg(m.kg)} kg · ₹#{fmtAmt(m.amount)}
+        if ch.creditsByRate.length
+            div.card.mb-2
+                div.card-body.py-2.small
+                    strong Credits with no invoice of the same amount
+                    div.text-muted kg is worked out from that day's rate.
+                    each m in ch.creditsByRate
+                        div #{fmtDate(m.date)} · #{m.doc} · ₹#{fmtAmt(m.amount)} · ≈ #{fmtKg(m.kg)} kg
+
+    script.
+        document.querySelectorAll('.cng-recon tr.cycle-row').forEach(function (row) {
+            row.addEventListener('click', function () {
+                var open = row.classList.toggle('open');
+                document.querySelectorAll('.cng-recon tr.day-row[data-cycle="' + row.dataset.cycle + '"]').forEach(function (d) {
+                    d.classList.toggle('show', open);
+                });
+            });
+        });
+    +cardToggleMobile('table.cng-recon-table > tbody > tr.cycle-row')
