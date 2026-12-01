@@ -1530,10 +1530,17 @@ const VIDEOS = {
       const idle = () => page.waitForFunction(() => !/block/.test((document.getElementById('ajax-loading') || {}).className || ''), null, { timeout: 120000 });
       await h.skip((async () => { await page.waitForLoadState('networkidle'); await idle(); })());
       await h.pause(1200);
+      // Locations that ask who closed the day (tkt #496) show a name box next to CLOSE.
+      const closerBox = page.locator('#cashflow-closed-by-name');
+      const askName = await closerBox.isVisible().catch(() => false);
+      if (askName) {
+        await h.say('Type the name of the person closing the day.', 300);
+        await h.type('#cashflow-closed-by-name', 'RAMESH', 120);
+      }
       const close = page.locator('#cashflow-close');
       await h.tap(close, 300, { noClick: true });
       await page.evaluate(() => { window.confirm = () => true; });
-      await h.dialog('Please confirm if you want to freeze the closing?', 'Confirm with OK. A closed day can no longer be changed.');
+      await h.dialog(askName ? 'Close the day as RAMESH?' : 'Please confirm if you want to freeze the closing?', 'Confirm with OK. A closed day can no longer be changed.');
       await h.skip(Promise.all([page.waitForURL(/\/reports-dsr/, { timeout: 120000 }), close.click()])
         .then(() => page.waitForLoadState('networkidle')));
       await h.pause(1500);
@@ -1694,6 +1701,17 @@ const VIDEOS = {
       await h.say('Tap Login.', 400);
       await Promise.all([page.waitForURL(/reports-indiv-customer/, { timeout: 30000 }), h.tap('button[type=submit]', 0)]);
       await page.waitForLoadState('networkidle');
+      // The page opens on the current month; on the 1st there may be no bills yet, so load last month instead.
+      if (!(await page.locator('h5:visible').count())) {
+        await Promise.all([page.waitForNavigation({ timeout: 30000 }), page.evaluate(() => {
+          const t = new Date(Date.now() + 5.5 * 3600e3);
+          const from = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1));
+          document.getElementById('fromclosingDate').value = from.toISOString().slice(0, 10);
+          document.getElementById('toclosingDate').value = t.toISOString().slice(0, 10);
+          document.getElementById('goButton').click();
+        })]);
+        await page.waitForLoadState('networkidle');
+      }
       await h.pause(800);
 
       await h.say('Their statement opens straight away, for the last few weeks.', 600);
@@ -1982,18 +2000,75 @@ const VIDEOS = {
         await page.keyboard.press('Tab');
         await h.pause(200);
       }
+      // An autosave redraw can wipe a count just after it is typed (2026-11-30: the 500s, shortage Rs 2.5 L): retype.
+      for (let round = 0; round < 3; round++) {
+        await page.waitForLoadState('networkidle');
+        await h.pause(300);
+        let wiped = 0;
+        for (const [n, cnt] of Object.entries(notes).sort((a, b) => b[0] - a[0])) {
+          if (!cnt || await page.locator(`#denom-${n}-cnt`).inputValue() === String(cnt)) continue;
+          wiped++;
+          console.log(`  cash count for ${n} was cleared; typing it again`);
+          await h.type(`#denom-${n}-cnt`, String(cnt), 90);
+          await page.keyboard.press('Tab');
+          await h.pause(200);
+        }
+        if (!wiped) break;
+      }
       await h.say('The total is worked out for you.', 1200);
       await h.spot('#denominations_total', 1800, { z: 2 });
       await h.next('#new_denoms');
+      // A bad take (a wiped entry) shows a big shortage: stop rather than make a video of it.
+      {
+        const db2 = await betaDb();
+        const [[{ x: after }]] = await db2.query('SELECT calculate_exshortage(?) AS x', [closingId]);
+        await db2.end();
+        if (Math.abs(Number(after)) > 10) throw new Error(`Excess/shortage is ${after} after Cash Count: an entry was lost, record again`);
+      }
 
       // ── Summary and Close ──
       await h.top(300);
       await h.say('Summary: the whole shift on one page. Check it before closing.', 2600);
       await h.say('Excess / Shortage compares the cash counted with what was due.', 2400);
       await h.spot('#excess_storage', 2400, { z: 2 });
+      // Owner 2026-11-30: show that the working is there (a quick look is enough), and the Shift Summary PDF.
+      await h.say('Click the figure to see how it was worked out.', 500);
+      await h.tap(page.locator('a:has(#excess_storage)'), 0);
+      await page.locator('#exShortBreakdownModalBody table').waitFor({ timeout: 30000 });
+      await h.pause(500);
+      await h.say('Sales and collections, less what did not come in as cash, against the cash counted.', 300);
+      // Owner: scroll the popup so the working is seen down to the result.
+      const scrollBreakdown = (to) => page.evaluate((y) => {
+        const b = document.getElementById('exShortBreakdownModalBody');
+        b.scrollTo({ top: y < 0 ? b.scrollHeight : y, behavior: 'smooth' });
+      }, to);
+      for (let i = 1; i <= 3; i++) {
+        await page.evaluate((k) => {
+          const b = document.getElementById('exShortBreakdownModalBody');
+          b.scrollTo({ top: (b.scrollHeight - b.clientHeight) * k / 3, behavior: 'smooth' });
+        }, i);
+        await h.pause(1400);
+      }
+      await h.say('At the bottom: the cash counted, and the excess or shortage.', 3200);
+      await scrollBreakdown(0);
+      await h.pause(500);
+      await h.tap('#exShortBreakdownModal .modal-footer .btn-secondary', 700);
       await h.scrollBy(420, 1400);
       await h.say('Sales, credit, digital, expenses and cash, all in one place.', 2200);
-      await h.scrollBy(900, 1400);
+      await h.top(600);
+      await h.say('To send the shift to the owner, click Download PDF.', 500);
+      await h.tap('#shiftSummaryPdfLink', 300, { noClick: true }); // it opens a new tab: fetch the same PDF instead
+      const sumDir = path.join(OUT, 'shift-summary-pdf');
+      fs.mkdirSync(sumDir, { recursive: true });
+      const sumPdf = path.join(sumDir, 'shift-summary.pdf');
+      const res = await h.skip(page.request.get(`${BASE}/closing/${closingId}/summary-pdf`, { timeout: 120000 }));
+      if (!res.ok()) throw new Error(`Shift Summary PDF: HTTP ${res.status()}`);
+      fs.writeFileSync(sumPdf, await res.body());
+      execFileSync(process.env.PDFTOPPM_PATH || 'pdftoppm', ['-png', '-r', '110', '-f', '1', '-l', '1', '-singlefile', sumPdf, path.join(sumDir, 'page1')]);
+      await h.showDoc(path.join(sumDir, 'page1.png'), 'Shift Summary PDF', [
+        'The Shift Summary: readings, sales, credit, digital, expenses and the excess or shortage, on one page.',
+        'Share it on WhatsApp, or print it.']);
+      await h.scrollBy(1320, 1400);
       await h.say('When everything is right, click CLOSE.', 600);
       const close = page.getByRole('button', { name: /CLOSE/ });
       await h.tap(close, 300, { noClick: true });
