@@ -289,6 +289,7 @@
   "InFlow minus OutFlow is the Difference: the cash that should be left in the locker tonight.": "InFlow में से OutFlow घटाएँ तो Difference आता है: आज रात locker में जितना cash बचना चाहिए।",
   "Denominations: count the notes actually left, and enter how many of each. Here they were counted already: 33 rupees short.": "Denominations: असल में बचे notes गिनें, और हर note कितने हैं वह डालें। यहाँ पहले ही गिने जा चुके हैं: 33 रुपये कम।",
   "Click SAVE, then CLOSE.": "SAVE पर click करें, फिर CLOSE।",
+  "Type the name of the person closing the day.": "Day Close करने वाले का नाम type करें।",
   "Confirm with OK. A closed day can no longer be changed.": "OK देकर confirm करें। Close हुआ दिन बाद में बदल नहीं सकता।",
   "Closing the day opens its Day-Close Report: the whole day's business on one page.": "दिन close करते ही उसकी Day-Close Report खुलती है: पूरे दिन का काम एक page पर।",
   "It is ready for any day: pick the date and click Go. The green button downloads it as a PDF to share.": "यह किसी भी दिन की मिलती है: date चुनें और Go पर click करें। हरा button इसे PDF में download करता है, भेजने के लिए।",
@@ -370,5 +371,11 @@
   "Open Setup, then Users.": "Setup खोलें, फिर Users।",
   "Open Setup, then Products.": "Setup खोलें, फिर Products।",
   "Customers are added by the owner (Admin). Open Setup, then Customers.": "Customers मालिक (Admin) जोड़ते हैं। Setup खोलें, फिर Customers।",
-  "Setup.": "Setup।"
+  "Setup.": "Setup।",
+  "Click the figure to see how it was worked out.": "यह figure कैसे आया, यह देखने के लिए उस पर click करें।",
+  "Sales and collections, less what did not come in as cash, against the cash counted.": "Sales और collections, उसमें से जो cash में नहीं आया वह घटाकर, गिने हुए cash से मिलान।",
+  "To send the shift to the owner, click Download PDF.": "Shift मालिक को भेजने के लिए Download PDF पर click करें।",
+  "The Shift Summary: readings, sales, credit, digital, expenses and the excess or shortage, on one page.": "Shift Summary: readings, sales, credit, digital, expenses और excess या shortage, एक ही page पर।",
+  "Share it on WhatsApp, or print it.": "WhatsApp पर भेजें, या print करें।",
+  "At the bottom: the cash counted, and the excess or shortage.": "सबसे नीचे: गिना हुआ cash, और excess या shortage।"
 }
