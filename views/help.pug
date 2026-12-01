@@ -3,10 +3,10 @@ extends layout
 //- Each video can have a Tamil / Hindi copy (<name>.ta.mp4, <name>.hi.mp4: voice + captions); the language switch picks it.
 //- The page text is in views/help/body-<lang>.pug; `lang` is the language of the text around this video.
 mixin howVideo(name, label, phone, lang)
-  - const ui = { en: ['Watch how', 'English only', 'Share on WhatsApp'], ta: ['எப்படின்னு பாருங்க', 'English-ல மட்டும்', 'WhatsApp-ல share பண்ணுங்க'], hi: ['देखें कैसे', 'सिर्फ़ English में', 'WhatsApp पर share करें'] }[lang || 'en'];
+  - const ui = { en: ['Watch how', 'English only', 'Share on WhatsApp'], ta: ['எப்படின்னு பாருங்க', 'English-ல மட்டும்', 'WhatsApp-ல share பண்ணுங்க'], hi: ['देखें कैसे', 'सिर्फ़ English में', 'WhatsApp पर share करें'], mr: ['कसे ते पाहा', 'फक्त English मध्ये', 'WhatsApp वर share करा'] }[lang || 'en'];
   - const src = (l) => { const f = name + (l === 'en' ? '' : '.' + l); return { mp4: `/videos/${f}.mp4?v=${videoV[f + '.mp4'] || ''}`, jpg: `/videos/${f}.jpg?v=${videoV[f + '.jpg'] || ''}`, share: 'https://wa.me/?text=' + encodeURIComponent('PetroMath: ' + label + ' ' + origin + '/videos/' + f + '.mp4') }; }
-  - const en = src('en'), ta = videoV[name + '.ta.mp4'] ? src('ta') : null, hi = videoV[name + '.hi.mp4'] ? src('hi') : null;
-  - const first = (lang === 'ta' && ta) || (lang === 'hi' && hi) || en;
+  - const en = src('en'), ta = videoV[name + '.ta.mp4'] ? src('ta') : null, hi = videoV[name + '.hi.mp4'] ? src('hi') : null, mr = videoV[name + '.mr.mp4'] ? src('mr') : null;
+  - const first = (lang === 'ta' && ta) || (lang === 'hi' && hi) || (lang === 'mr' && mr) || en;
   //- Only the title-card picture loads with the page (lazily, as it scrolls near); the video itself is
   //- made when the play button is tapped, so 48 players don't all start loading at once.
   figure.help-video(class=phone ? 'phone' : undefined data-mp4=first.mp4)
@@ -74,7 +74,7 @@ block content
     .help-steps dd { margin-left: 1.25rem; }
     /* One language shown at a time (html[data-help-lang], set before the page draws). No script: English. */
     [data-l] { display: none; }
-    html[data-help-lang="en"] [data-l="en"], html[data-help-lang="ta"] [data-l="ta"], html[data-help-lang="hi"] [data-l="hi"],
+    html[data-help-lang="en"] [data-l="en"], html[data-help-lang="ta"] [data-l="ta"], html[data-help-lang="hi"] [data-l="hi"], html[data-help-lang="mr"] [data-l="mr"],
     html:not([data-help-lang]) [data-l="en"] { display: revert; }
 
   .container-fluid.help-page
@@ -87,7 +87,7 @@ block content
     script.
       // Page language before anything draws: ?lang=, else the last choice, else Tamil (owner, 2026-11-12).
       (function () {
-        var L = ['en', 'ta', 'hi'], l = new URLSearchParams(location.search).get('lang');
+        var L = ['en', 'ta', 'hi', 'mr'], l = new URLSearchParams(location.search).get('lang');
         if (L.indexOf(l) < 0) { try { l = localStorage.getItem('helpVideoLang'); } catch (e) { l = null; } }
         document.documentElement.setAttribute('data-help-lang', L.indexOf(l) >= 0 ? l : 'ta');
       })();
@@ -96,17 +96,21 @@ block content
       span(data-l='en') Help
       span(data-l='ta') உதவி
       span(data-l='hi') मदद
+      span(data-l='mr') मदत
     p.text-muted(data-l='en') How to use PetroMath, step by step. Each topic has a short video.
     p.text-muted(data-l='ta') PetroMath-ஐ எப்படி use பண்றதுன்னு, step by step. ஒவ்வொரு topic-க்கும் ஒரு சின்ன video இருக்கு.
     p.text-muted(data-l='hi') PetroMath कैसे इस्तेमाल करें, step by step। हर topic का एक छोटा video है।
+    p.text-muted(data-l='mr') PetroMath कसे वापरायचे, step by step. प्रत्येक topic साठी एक छोटा video आहे.
     .d-flex.align-items-center.flex-wrap.mb-3.help-lang
       span.mr-2(data-l='en') Language:
       span.mr-2(data-l='ta') மொழி:
       span.mr-2(data-l='hi') भाषा:
+      span.mr-2(data-l='mr') भाषा:
       .btn-group.btn-group-sm(role='group' aria-label='Video language')
         button.btn.btn-outline-primary(type='button' data-lang='en') English
         button.btn.btn-outline-primary(type='button' data-lang='ta') தமிழ்
         button.btn.btn-outline-primary(type='button' data-lang='hi') हिन्दी
+        button.btn.btn-outline-primary(type='button' data-lang='mr') मराठी
 
     div(data-l='en')
       include help/body-en.pug
@@ -114,6 +118,8 @@ block content
       include help/body-ta.pug
     div(data-l='hi')
       include help/body-hi.pug
+    div(data-l='mr')
+      include help/body-mr.pug
 
 
   script.
@@ -125,7 +131,7 @@ block content
       var lang = document.documentElement.getAttribute('data-help-lang') || 'ta';
       // Topic links (/help#shift) name the English section; Tamil and Hindi copies are #ta-shift / #hi-shift.
       function goToHash(l) {
-        var id = decodeURIComponent(location.hash.slice(1)).replace(/^(ta|hi)-/, '');
+        var id = decodeURIComponent(location.hash.slice(1)).replace(/^(ta|hi|mr)-/, '');
         if (!id) return;
         var el = document.getElementById(l === 'en' ? id : l + '-' + id);
         if (el) el.scrollIntoView();

@@ -1,0 +1,682 @@
+//- Help page text, Marathi (same page as body-en.pug). Spoken Marathi like the voiceover; words on the screen
+//- (Add New, Setup → Users, ...) stay in English letters; the bunk is "पंप". Section ids are prefixed mr-.
+.card.help-toc.mb-4
+  .card-body
+    strong विषय-सूची
+    .help-toc-part सुरुवात
+      span.text-muted  · Owner, पहिल्या दिवसाआधी
+    ol.mb-2(start=1)
+      li: a(href='#mr-getting-started') सुरुवात: तुमच्या पंपाची details भरा
+      li: a(href='#mr-intro') PetroMath ची छोटी tour
+      li: a(href='#mr-phone-app') तुमच्या phone वर PetroMath install करा
+    .help-toc-part तुमचा पंप set up करा (एकदाच)
+      span.text-muted  · Owner (Admin)
+    ol.mb-2(start=4)
+      li: a(href='#mr-add-user') Staff चे login जोडा: Admin, Manager आणि Cashier roles
+      li: a(href='#mr-add-product') Product जोडा, opening stock सोबत
+      li: a(href='#mr-add-customer') Credit customer जोडा: opening balance आणि login
+    .help-toc-part रोज
+      span.text-muted  · Manager आणि cashiers
+    ol.mb-2(start=7)
+      li: a(href='#mr-shift') Shift भरा आणि close करा
+      li: a(href='#mr-day-close') दिवस close करा, Day-Close Report वाचा
+      li: a(href='#mr-fuel-invoice') Fuel (tanker) invoice PDF upload करा
+      li: a(href='#mr-lube-invoice') Lube purchase invoice PDF upload करा
+    .help-toc-part दर आठवड्याला आणि महिन्याला
+      span.text-muted  · Manager आणि owner
+    ol.mb-2(start=11)
+      li: a(href='#mr-bank-upload') Bank statement upload करा
+      li: a(href='#mr-sap-upload') Oil company (SAP) statement upload करा
+      li: a(href='#mr-paytm-recon') Paytm reconcile करा (digital reconciliation)
+      li: a(href='#mr-customer-statement') Customer चे credit statement काढा
+      li: a(href='#mr-customer-phone') Customer त्यांचे statement phone वर पाहतात
+      li: a(href='#mr-accounting') Accounts तयार करा, Profit &amp; Loss पाहा
+
+h2.help-part#mr-part-start सुरुवात
+
+section#mr-getting-started
+  h2 1. सुरुवात: तुमच्या पंपाची details भरा
+  .help-who कोण: Owner, PetroMath demo नंतर लगेच
+  +howVideo('getting-started', 'तुमच्या पंपाची details भरा', false, 'mr')
+  p Demo नंतर PetroMath तुम्हाला onboarding form ची link पाठवतो. ती computer किंवा phone वर उघडा. तुम्ही जे type करता ते आपोआप save होते, म्हणून मध्येच थांबून त्याच link वर कधीही परत येऊ शकता.
+  ol.help-steps
+    li
+      strong RO Details
+      | : GST certificate प्रमाणे पंपाचे नाव, owner चा mobile, oil company, GST number आणि पत्ता.
+    li
+      strong Employees
+      | : पंपावर काम करणारे सगळे, आणि त्यांचे काम. याच list मधून त्यांचे login तयार होतात.
+    li
+      strong Products, Tanks आणि Nozzles
+      | : आजच्या selling price सोबत fuels; प्रत्येक tank त्याच्या capacity आणि fuel सोबत; प्रत्येक nozzle त्याच्या pump make, tank आणि पुढच्या stamping date सोबत.
+    li
+      strong Lubes / Other
+      | : तुम्ही विकता ते इतर सगळे items, pack size, unit आणि selling price सोबत.
+    li
+      strong Banks आणि Digital
+      | : तुमचे bank accounts, आणि तुम्ही स्वीकारता ते payment apps आणि cards.
+    li
+      strong Customers आणि Suppliers
+      | : credit customers, ते ज्या bank मध्ये पैसे जमा करतात त्यासोबत; आणि तुम्ही ज्यांच्याकडून खरेदी करता (invoice वरचे नाव).
+  h3 पुढे काय होते
+  ul
+    li PetroMath तुमची details (HSN code आणि GST rate पण) check करून तुमचा पंप set up करतो.
+    li Owner ला पहिला login मिळतो: Admin username आणि password.
+    li त्यानंतर नवीन staff, products आणि credit customers तुम्ही स्वतः जोडता (topic 4 ते 6), opening stock आणि प्रत्येक customer च्या थकबाकीसह.
+
+section#mr-intro
+  h2 2. PetroMath ची छोटी tour
+  .help-who कोण: Owner (Admin)
+  +howVideo('intro', 'PetroMath ची छोटी tour', false, 'mr')
+  p Sign in करा आणि menu चा प्रत्येक भाग कशासाठी आहे ते पाहा. ही tour owner (Admin) चा menu दाखवते; managers आणि staff ना फक्त त्यांच्या role चे भाग दिसतात.
+  ul
+    li
+      strong Daily Operations
+      | : shifts, day bill, Day Close, आणि bank व oil company statements upload करणे.
+    li
+      strong Transactions
+      | : credit receipts, purchase invoices, tanker receipts, tank dip आणि renewal dates.
+    li
+      strong Reports
+      | : customer balances आणि statements, reconciliation, GST, sales आणि stock.
+    li
+      strong Setup
+      | : users, products, customers, digital payments, banks आणि employees.
+    li
+      strong Accounting
+      | : दर महिन्याला accounts तयार करणे, मग Day Book, Profit &amp; Loss आणि Balance Sheet.
+    li
+      strong Administration
+      | : support tickets आणि password reset.
+  h3 तुमचा password बदला
+  ol.help-steps
+    li
+      strong Administration → Password Reset
+      |  उघडा.
+    li Search box मध्ये तुमचे नाव type करा आणि list मध्ये ते निवडा. (Owner ला staff ची नावे पण दिसतात, आणि त्यांचे password पण इथेच reset करता येतात.)
+    li
+      | नवीन password दोनदा type करा आणि
+      strong  Reset Password
+      |  वर click करा. मग नवीन password ने पुन्हा sign in करा.
+    li PetroMath ने दिलेला password पहिल्यांदा sign in करताच बदला, आणि कोणालाही सांगू नका.
+
+section#mr-phone-app
+  h2 3. तुमच्या phone वर PetroMath install करा
+  .help-who कोण: सगळे
+  +howVideo('phone-app', 'तुमच्या phone वर PetroMath install करा', true, 'mr')
+  ol.help-steps
+    li
+      | Android phone वर Chrome उघडा,
+      strong  petromath.co.in
+      |  वर जा आणि
+      strong  Sign in
+      |  tap करा.
+    li तुमच्या username आणि password ने sign in करा.
+    li
+      strong Get the PetroMath app
+      |  banner वर
+      strong  Install
+      |  tap करा, मग confirm करण्यासाठी पुन्हा
+      strong  Install
+      | . PetroMath तुमच्या home screen वर येतो.
+    li Home screen वरून उघडा: तो पूर्ण screen वर, आधीच sign in होऊन उघडतो.
+    li
+      | प्रत्येक screen एक tile आहे, computer च्या menu सारखी groups मध्ये. पूर्ण section पाहण्यासाठी
+      strong  more
+      |  tap करा, किंवा
+      strong  Search screens
+      |  मध्ये type करा.
+  h3 माहीत असावे
+  ul
+    li
+      | iPhone वर Safari मध्ये petromath.co.in उघडा,
+      strong  Share
+      |  tap करा, मग
+      strong  Add to Home Screen
+      | .
+    li Sign in नंतर fingerprint login on करू शकता, मग त्या phone वर password ची गरज नाही.
+
+h2.help-part#mr-part-setup तुमचा पंप set up करा (एकदाच)
+
+section#mr-add-user
+  h2 4. Staff चे login जोडा: Admin, Manager आणि Cashier roles
+  .help-who कोण: Owner (Admin)
+  +howVideo('add-user', 'staff चे login आणि roles जोडा', false, 'mr')
+  p PetroMath वापरणाऱ्या प्रत्येकाचा स्वतःचा login असतो, आणि त्यांचा role ठरवतो की ते काय पाहू शकतात.
+  ul
+    li
+      strong Admin
+      | : owner. हा login PetroMath owner ला देतो.
+    li
+      strong Manager
+      | : जे रोज पंप चालवतात.
+    li
+      strong Cashier
+      | : तुमचे cashiers आणि pump attendants. हे प्रत्येक shift च्या Attendance मध्ये दिसतात.
+  p
+    | प्रत्येक role चा स्वतःचा default menu आणि access आहे. तुमच्या पंपावर एखाद्या role ला जास्त किंवा कमी दिसावे असे वाटत असेल, तर PetroMath ला सांगा (एक
+    strong  Support Ticket
+    |  टाका), आम्ही त्या role चा access जोडू किंवा काढू.
+  ol.help-steps
+    li
+      strong Setup → Users
+      |  उघडा आणि
+      strong  Add User
+      |  वर click करा.
+    li पूर्ण नाव capital letters मध्ये type करा. Username नाव आणि तुमच्या पंपाच्या code मधून तयार होते.
+    li प्रत्येक नवीन login form मध्ये दिसणाऱ्या default password ने सुरू होतो; sign in केल्यावर तो बदलायला सांगा.
+    li
+      | Role निवडा आणि
+      strong  Save
+      |  वर click करा.
+    li
+      | कोणी काम सोडले, तर
+      strong  Disable
+      |  वर click करा. ते sign in करू शकणार नाहीत; त्यांच्या जुन्या entries तशाच राहतील. Disabled users
+      strong  Disabled
+      |  मध्ये राहतात, जिथे
+      strong  Enable
+      |  त्यांना परत आणते.
+  h3 माहीत असावे
+  ul
+    li
+      | Password विसरलात?
+      strong  Administration → Password Reset
+      |  ने reset करा.
+
+section#mr-add-product
+  h2 5. Product जोडा, opening stock सोबत
+  .help-who कोण: Owner (Admin)
+  +howVideo('add-product', 'product जोडा', false, 'mr')
+  p Lubes, coolant आणि तुम्ही विकता तो इतर कोणताही item. Fuels (MS, HSD इ.) PetroMath team तुमच्या tanks आणि nozzles सोबत set up करते.
+  ol.help-steps
+    li
+      strong Setup → Products
+      |  उघडा आणि
+      strong  Add Product
+      |  वर click करा.
+    li Product चे नाव bill वर जसे हवे तसे टाका, pack size सोबत (जसे 500 ML, 1 LTR), आणि supplier च्या invoice मधून HSN code.
+    li
+      strong Unit:
+      |  pack आणि bottle साठी NOS, सुट्ट्या oil साठी LIT.
+    li
+      | Selling
+      strong  Price
+      |  (GST सोबत), आणि GST rate
+      strong  CGST
+      |  आणि
+      strong  SGST
+      |  मध्ये विभागा (18% म्हणजे 9 आणि 9).
+    li
+      strong Add Product
+      |  वर click करा. आता cashiers तो Lube Sales आणि Credit Sales मध्ये निवडू शकतात.
+    li
+      strong Opening Stock
+      |  column मध्ये
+      strong  Set
+      |  वर click करा, आणि दाखवलेल्या date ला तुमच्याकडे किती आहे (मोजून) ते टाका.
+  h3 माहीत असावे
+  ul
+    li Purchase ने stock वाढतो आणि प्रत्येक sale ने कमी होतो, म्हणून opening मोजणी महत्त्वाची आहे.
+    li Price बदलण्यासाठी product च्या edit button चा वापर करा.
+
+section#mr-add-customer
+  h2 6. Credit customer जोडा: opening balance आणि login
+  .help-who कोण: Owner (Admin)
+  +howVideo('add-customer', 'credit customer जोडा', false, 'mr')
+  p Customers owner (Admin login) जोडतात.
+  ol.help-steps
+    li
+      strong Setup → Customers
+      |  उघडा आणि
+      strong  Add Customer
+      |  वर click करा.
+    li Company चे नाव, bill वर छापले जाणारे short name, phone, पत्ता, आणि tax invoice हवे असेल तर GST number टाका.
+    li
+      strong Remittance Bank:
+      |  ज्या account मध्ये ते पैसे जमा करतात तो. त्या bank चे statement upload केल्यावर त्यांचे payments याच customer मध्ये दिसतील.
+    li
+      strong Opening Balance:
+      |  PetroMath मधल्या पहिल्या bill आधी त्यांची किती थकबाकी होती, तुमच्या जुन्या ledger मधून.
+      strong  As on
+      |  PetroMath सुरू करण्याच्या एक दिवस आधीच्या date ने भरलेले असते. अगदी नवीन customer साठी 0 राहू द्या.
+    li
+      strong Save Customer
+      |  वर click करा. PetroMath customer चा login पण तयार करतो.
+    li
+      | Login शेजारच्या
+      strong  किल्लीवर (key)
+      |  click करून username आणि password पाहा, आणि customer ला पाठवा. Reset Password नवीन password देते; तिथेच login बंद पण करू शकता.
+    li
+      strong Truck
+      |  button ने त्यांच्या गाड्या जोडा.
+  h3 माहीत असावे
+  ul
+    li
+      | एखाद्या जुन्या customer चा opening balance
+      strong  Not set
+      |  दिसला, तर Opening Balance column च्या
+      strong  Set
+      |  button ने टाकू शकता.
+    li Set झाल्यावर opening balance बदलण्यासाठी कारण द्यावे लागते, आणि बदल history मध्ये राहतो.
+
+h2.help-part#mr-part-daily रोज
+
+section#mr-shift
+  h2 7. Shift भरा आणि close करा
+  .help-who कोण: Cashier किंवा Manager
+  +howVideo('shift-closing', 'shift भरा आणि close करा', false, 'mr')
+  p
+    strong Shift म्हणजे काय?
+    |  PetroMath मध्ये shift म्हणजे एका cashier ची duty: opening cash घेतल्यापासून cash सोपवेपर्यंत.
+    |  पंपावर 24 तास एकच duty असेल तर दिवसाला एक shift; दिवसात cashier बदलत असतील तर प्रत्येक cashier ची एक shift भरा.
+  p
+    | Shift एकाच screen वर भरली जाते, प्रत्येक भागासाठी एक tab आहे. डावीकडून उजवीकडे
+    strong  Next
+    |  ने पुढे जा. प्रत्येक वेळी पुढच्या tab वर जाताना PetroMath shift draft मध्ये save करतो, म्हणून तुम्ही थांबून Cashier Shift list मध्ये
+    strong  Edit
+    |  ने पुन्हा सुरू करू शकता.
+  ol.help-steps
+    li
+      strong Daily Operations → Cashier Shift
+      |  उघडा आणि
+      strong  Add New
+      |  वर click करा.
+    li
+      strong Closing:
+      |  cashier, shift date आणि दिलेला opening cash निवडा. Selling rates check करा (मागच्या shift मधून येतात).
+    li
+      strong Attendance:
+      |  काम केलेल्या प्रत्येक व्यक्तीसाठी
+      strong  Add
+      |  वर click करा: व्यक्ती, shift, in time आणि out time.
+    li
+      strong Reading:
+      |  closing reading time निवडा,
+      strong  Add All Nozzles
+      |  वर click करा, मग प्रत्येक nozzle ची closing meter reading type करा. Testing litre असतील तर टाका. Sale आणि amount आपोआप calculate होतात.
+    li
+      strong Lube Sales:
+      |  cash ने विकलेले oil आणि इतर products: product आणि quantity.
+    li
+      strong Credit Sales:
+      |  प्रत्येक credit bill साठी
+      strong  Add credits
+      |  वर click करा: product, bill number, company, गाडी आणि quantity, मग
+      strong  Save
+      | .
+    li
+      strong Digital Sales:
+      |  UPI, card आणि fleet card ने आलेले payments: vendor आणि amount.
+    li
+      strong Collections
+      |  (optional, फक्त तुमच्या पंपासाठी on असेल तर): shift दरम्यान credit customers कडून मिळालेले पैसे: cash किंवा digital, customer आणि amount. Customer चा balance कमी होतो.
+    li
+      strong Employee Advance
+      |  (optional, फक्त on असेल तर): shift च्या cash मधून staff ला दिलेले पैसे, salary advance किंवा salary. हे employee च्या ledger मध्ये जाते.
+    li
+      strong Expenses:
+      |  shift दरम्यान cash मधून केलेला खर्च. नेहमीचा amount आपोआप भरतो; गरज असेल तर बदला.
+    li
+      strong Cash Count:
+      |  सोपवल्या जाणाऱ्या प्रत्येक note आणि coin ची मोजणी. Total आपोआप येतो.
+    li
+      strong Summary:
+      |  संपूर्ण shift check करा, विशेषतः
+      strong  Excess/Shortage
+      |  (मोजलेला cash विरुद्ध देय cash). तो आकडा click केला की हिशोब कसा झाला ते दिसते. Shift owner ला पाठवण्यासाठी
+      strong  Download PDF
+      | . मग
+      strong  CLOSE
+      |  वर click करा आणि
+      strong  OK
+      |  ने confirm करा.
+  h3 माहीत असावे
+  ul
+    li तुमच्या पंपावर 2T Sales, Collections किंवा Employee Advance सारखे extra tabs असू शकतात. ते पण असेच काम करतात.
+    li Close झालेली shift edit करता येत नाही. तिच्या closing readings पुढच्या shift च्या opening readings बनतात.
+    li Close करताना credit quantity meter sale पेक्षा जास्त आहे असे सांगितले, तर credit bills मध्ये product check करा (जसे HSD ऐवजी MS टाकले असेल).
+
+section#mr-day-close
+  h2 8. दिवस close करा, Day-Close Report वाचा
+  .help-who कोण: Manager
+  +howVideo('day-close', 'दिवस close करा, Day-Close Report वाचा', false, 'mr')
+  p
+    strong Day Close म्हणजे 24 तासांच्या एका दिवसाचा तुमचा office हिशोब.
+    |  तुमच्या office चा cash drawer डोळ्यासमोर आणा: cash येतो (InFlow) आणि cash जातो (OutFlow). जो उरतो तो locker मध्ये राहतो आणि पुढच्या दिवसात जातो.
+  p
+    | तुमचा पंप ठरवतो की त्याचे 24 तास कधी सुरू होतात. जसे 14-Nov सकाळी 9 ते 15-Nov सकाळी 9; तुमच्या पंपाची वेळ वेगळी असू शकते.
+  p त्या दिवसाच्या सगळ्या shifts close झाल्यावर, दिवसातून एकदा close करा. मग Day-Close Report संपूर्ण दिवसाची झलक देतो.
+  ol.help-steps
+    li
+      strong Daily Operations → Day Close
+      |  उघडा. Close करायची date भरलेली असते;
+      strong  Generate Day Close
+      |  वर click करा (आधीच सुरू केलेल्या दिवसासाठी
+      strong  Continue Day Close
+      | ).
+    li
+      strong InFlow
+      |  (डावीकडे): drawer मध्ये आलेला cash:
+      ul
+        li
+          strong Balance B/F
+          | : काल शेवटी locker मध्ये उरलेला cash, पुढे आणलेला.
+        li
+          strong Collection
+          | : shifts मधून दिवसाचे sales collection. हे cashier ने मोजलेल्या notes चे total
+          strong  नाही
+          | .
+        li Cashier चा excess आणि 2T oil ची sale.
+    li
+      strong OutFlow
+      |  (उजवीकडे): drawer मधून बाहेर गेलेला cash: cashier चा shortage आणि shift चे खर्च.
+    li
+      strong Grey rows
+      |  shifts मधून भरल्या जातात. बदलायचे असेल तर shift दुरुस्त करा.
+    li
+      | जे PetroMath ला माहीत असू शकत नाही, ते
+      strong  +
+      |  ने जोडा: customer कडून आलेली cash receipt (InFlow), दिलेली salary (OutFlow), आणि bank मध्ये जमा केलेला cash. तुम्ही जोडलेली row पांढरी असते, शेवटी delete करण्यासाठी
+      strong  ✕
+      |  सोबत.
+    li
+      strong Bank मध्ये जमा केलेला cash OutFlow मध्ये जातो.
+      |  पैसे तुमचेच आहेत, पण office च्या drawer मधून बाहेर गेले, म्हणून हा बाहेर जाणारा cash आहे.
+    li
+      strong Difference
+      |  (InFlow − OutFlow): आज रात्री locker मध्ये जेवढा cash उरायला हवा. खरोखर उरलेल्या notes
+      strong  Denominations
+      |  मध्ये मोजून टाका; फरक म्हणजेच दिवसाचा cash excess किंवा shortage.
+    li
+      strong SAVE
+      | , मग
+      strong  CLOSE
+      |  वर click करून confirm करा. Day-Close Report उघडतो.
+  h3 Day-Close Report मध्ये काय आहे
+  ul
+    li Litre आणि रुपयांमध्ये sales (cash, digital, credit), lubes, digital sales, credit bills आणि खर्च.
+    li प्रत्येक cashier shift तिच्या excess किंवा shortage सोबत; आलेले tanker loads; customers चे payments.
+    li
+      strong Credit Customer Balances
+      | : सगळ्यात जास्त थकबाकी असलेले top 3 customers, आणि सगळ्या credit customers साठी एक
+      strong  Total
+      |  row. 15 तारखेला आणि महिन्याच्या शेवटच्या दिवशी प्रत्येक customer दिसतो.
+    li Prices, हा महिना विरुद्ध मागचा महिना आणि मागच्या वर्षीचे fuel offtake, nozzle readings, दिवसाचा cash flow आणि cash excess किंवा shortage, bank आणि SAP lines, आणि deadlines.
+    li कोणतीही date निवडा आणि Go वर click करा; हिरवे button हा PDF मध्ये download करते, पाठवण्यासाठी.
+  h3 माहीत असावे
+  ul
+    li एखादा दिवस तेव्हाच close होतो जेव्हा त्याच्या आधीचा दिवस close झालेला असतो.
+    li पुढचा दिवस आदल्या दिवसाच्या Difference ने सुरू होतो: तो त्या दिवसाचा Balance B/F बनतो.
+    li Close झालेला दिवस बदलता येत नाही. Reopen साठी special permission लागते; गरज असेल तर support ticket टाका.
+
+section#mr-fuel-invoice
+  h2 9. Fuel (tanker) invoice PDF upload करा
+  .help-who कोण: Manager
+  +howVideo('fuel-invoice', 'fuel invoice upload करा', false, 'mr')
+  p Oil company चे tanker invoice त्याच्या PDF मधून भरा, काहीही type न करता.
+  ol.help-steps
+    li
+      strong Transactions → Purchase Invoice
+      |  उघडा,
+      strong  New Purchase
+      |  वर click करा, मग
+      strong  Fuel Invoice
+      | .
+    li
+      strong Choose File
+      |  वर click करा आणि oil company portal वरून download केलेली invoice PDF निवडा.
+    li PetroMath ती वाचून invoice number, date, tanker number, delivery आणि seal numbers, total, आणि प्रत्येक product ची quantity, rate, density, HSN code आणि VAT भरतो.
+    li फक्त पहिल्या वेळी, invoice मधला प्रत्येक product तुमचा कोणता product आहे ते निवडा (जसे EBMS = MS). PetroMath हे लक्षात ठेवतो.
+    li
+      | Paper invoice शी figures जुळवा आणि
+      strong  Save Mapping
+      |  वर click करा. PDF invoice सोबत राहते (View PDF).
+  h3 माहीत असावे
+  ul
+    li जिथे तुमचे oil company account जोडलेले आहे, त्याच screen वर Fetch from IOCL invoice PDFs स्वतः आणतो.
+
+section#mr-lube-invoice
+  h2 10. Lube purchase invoice PDF upload करा
+  .help-who कोण: Manager
+  +howVideo('lube-invoice', 'lube purchase invoice upload करा', false, 'mr')
+  p तुमच्या lube distributor चे invoice त्याच्या PDF मधून भरा.
+  ol.help-steps
+    li
+      strong Transactions → Purchase Invoice
+      |  उघडा,
+      strong  New Purchase
+      |  वर click करा, मग
+      strong  Lube Invoice
+      | .
+    li
+      strong Fill from invoice PDF
+      |  वर click करा आणि invoice PDF निवडा.
+    li PetroMath supplier, invoice number, date, आणि प्रत्येक product line ची quantity, rate, discount आणि GST भरतो.
+    li
+      | प्रत्येक line वर
+      strong  Matched
+      | ,
+      strong  Suggested
+      |  किंवा
+      strong  Pick
+      |  दिसते. Suggested lines check करा आणि Pick lines साठी product निवडा; त्या supplier साठी PetroMath तुमची निवड लक्षात ठेवतो.
+    li
+      | Total invoice शी जुळतो हे पाहा, मग
+      strong  Save & Close Invoice
+      |  वर click करून confirm करा. प्रत्येक product चा stock वाढतो आणि PDF सोबत जोडलेली राहते.
+  h3 माहीत असावे
+  ul
+    li हे IndianOil (SERVO) distributor invoices आणि Tally सारखे tax invoices वाचते. इतर format साठी त्याच screen वर हाताने भरा.
+    li PDF मधून आलेले figures lock राहतात, म्हणजे PetroMath चे invoice paper शी अगदी जुळते.
+    li तोच invoice number आधी भरला असेल तर PetroMath इशारा देतो.
+
+h2.help-part#mr-part-monthly दर आठवड्याला आणि महिन्याला
+
+section#mr-bank-upload
+  h2 11. Bank statement upload करा
+  .help-who कोण: Manager
+  +howVideo('bank-upload', 'bank statement upload करा', false, 'mr')
+  p तुमच्या bank account चे प्रत्येक credit आणि debit PetroMath मध्ये आणा. Internet banking मधून statement Excel file मध्ये download करा (काही banks ची PDF पण चालते).
+  ol.help-steps
+    li
+      strong Daily Operations → Upload Transactions
+      |  उघडा.
+    li
+      strong Step 1:
+      |  bank account आणि statement file निवडा, आणि
+      strong  Next: Preview Transactions
+      |  वर click करा. File ला password असेल तर PetroMath विचारतो.
+    li
+      strong Step 2:
+      |  प्रत्येक line साठी ledger निवडा: पैसे देणारा customer, UPI किंवा card vendor, cash जमा साठी Cash, oil company ला payment साठी तुमचे SAP account, किंवा Bank Charges सारखा खर्च.
+    li
+      strong Step 3:
+      |  lines ची संख्या आणि account check करा, मग
+      strong  Save All Transactions
+      |  वर click करा आणि
+      strong  OK
+      |  ने confirm करा.
+  h3 माहीत असावे
+  ul
+    li आधी upload झालेल्या lines duplicate म्हणून mark होऊन सोडल्या जातात, म्हणून overlap असलेले statement upload करणे safe आहे.
+    li काही uploads नंतर PetroMath तुमच्या मागच्या निवडीवरून ledger suggest करतो. Suggestions check करा.
+    li
+      | Save झालेल्या lines
+      strong  Bank Transactions
+      |  मध्ये आहेत. Ledger चुकीचा निवडला गेला असेल तर तिथे बदलण्यासाठी तुमच्या Admin ला सांगा.
+
+section#mr-sap-upload
+  h2 12. Oil company (SAP) statement upload करा
+  .help-who कोण: Manager
+  +howVideo('sap-upload', 'oil company (SAP) statement upload करा', false, 'mr')
+  p Oil company portal चे account statement पण त्याच screen वर, त्याच पद्धतीने upload होते. Excel file मध्ये download करा.
+  ol.help-steps
+    li
+      strong Daily Operations → Upload Transactions
+      |  उघडा आणि तुमचे oil company (SAP) account निवडा.
+    li
+      | Statement file निवडा आणि
+      strong  Next: Preview Transactions
+      |  वर click करा.
+    li
+      | प्रत्येक line साठी ledger निवडा: product invoices
+      strong  Purchase Invoice
+      |  मध्ये, तुमचे payments तुमच्या bank account मध्ये, fleet card आणि loyalty credits त्यांच्या स्वतःच्या ledgers मध्ये, आणि fees जुळणाऱ्या charge ledger मध्ये.
+    li
+      strong Next
+      | , मग
+      strong  Save All Transactions
+      |  वर click करा आणि
+      strong  OK
+      |  ने confirm करा.
+  h3 माहीत असावे
+  ul
+    li
+      | Save झालेल्या lines
+      strong  SAP Transactions
+      |  मध्ये आहेत.
+    li दोन्ही statements नियमित upload करा: oil company ला केलेले payment दोन्हीमध्ये दिसते, bank मध्ये debit आणि SAP मध्ये credit.
+
+section#mr-paytm-recon
+  h2 13. Paytm reconcile करा (digital reconciliation)
+  .help-who कोण: Manager
+  +howVideo('paytm-recon', 'Paytm reconcile करा', false, 'mr')
+  p
+    | Cashiers नी Paytm (किंवा कोणत्याही card, UPI, fleet card vendor) ने घेतलेला प्रत्येक रुपया तुमच्या bank मध्ये आला का, ते check करा.
+    | PetroMath तुमच्या shifts मध्ये भरलेल्या
+    strong  Digital Sales
+    |  upload केलेल्या bank statement मधल्या vendor payments शी जुळवतो, आणि तुमच्यासाठी match करतो.
+  ol.help-steps
+    li
+      strong Reports → Digital Reconciliation
+      |  उघडा.
+    li
+      | Period आणि
+      strong  Digital Vendor
+      |  निवडा, मग
+      strong  Go
+      |  वर click करा.
+    li
+      | Debits म्हणजे तुमच्या shifts ची sales; credits म्हणजे vendor चे payments. Match झालेल्या lines ना एकच
+      strong  Match ID
+      |  असतो: दुसऱ्या दिवशी पैसे आले तर हिरवा, काही दिवसांनी आले तर orange (जसे weekend ची sale सोमवारी).
+    li
+      strong Show Only Unreconciled
+      |  वर tick करा, बाकी दिसेल.
+    li
+      | हाताने match करण्यासाठी lines वर tick करा आणि
+      strong  Manual Match
+      |  वर click करा. Amount वेगळा असेल, तर फरकाचे कारण note मध्ये लिहा आणि
+      strong  Save & Match
+      |  वर click करा.
+  h3 माहीत असावे
+  ul
+    li आधी bank statement upload करा आणि vendor चे payments त्या vendor (जसे PAYTM) ला tag करा, नाहीतर ते credits मध्ये दिसणार नाहीत.
+    li Manager ₹100 पर्यंत आणि Admin ₹1,000 पर्यंतचा फरक match करू शकतात. जास्त फरक म्हणजे सहसा एखादी sale किंवा payment सुटले आहे किंवा चुकीच्या vendor ला भरले आहे.
+    li चुकून match झाले? Save झालेल्या Match ID शेजारचा लाल ✕ group ला unmatch करतो.
+
+section#mr-customer-statement
+  h2 14. Customer चे credit statement काढा
+  .help-who कोण: Manager
+  +howVideo('customer-statement', 'customer चे credit statement काढा', false, 'mr')
+  p
+    strong Customer Detailed Report
+    |  म्हणजे एका credit customer चे statement: एखाद्या period मधले सगळे bills आणि payments, चालू balance सोबत.
+  ol.help-steps
+    li
+      strong Reports → Customer Detailed Report
+      |  उघडा.
+    li
+      strong Date Range
+      |  निवडा: This Month, Last Month, एखादा महिना आणि वर्ष, financial year, किंवा Custom Date मध्ये तुमच्या dates.
+    li
+      strong Company Name
+      |  मध्ये customer निवडा आणि
+      strong  Go
+      |  वर click करा.
+    li
+      strong Period Summary
+      |  (opening balance, bills, payments, closing balance) check करा, मग खालच्या lines: प्रत्येक bill product, गाडी, quantity आणि amount सोबत, आणि प्रत्येक payment.
+    li
+      | पाठवण्यासाठी हिरव्या
+      strong  Download PDF
+      |  button वर click करा, किंवा print साठी निळ्या
+      strong  Print
+      |  button वर.
+  h3 माहीत असावे
+  ul
+    li Bills त्यांची shift close झाल्यावर दिसतात. Payments record झाल्यावर दिसतात: customer ला ledger ठेवून upload केलेल्या bank statement मधून, किंवा Credit Receipts मध्ये भरलेले.
+    li PDF मध्ये तुमच्या पंपाचे नाव आणि पत्ता असतो, म्हणून हे थेट WhatsApp वर पाठवू शकता.
+    li
+      | प्रत्येक bill किंवा payment ची एक line असलेले छोटे statement हवे असेल, तर
+      strong  Customer Ledger Report
+      |  वापरा.
+
+section#mr-customer-phone
+  h2 15. Customer त्यांचे statement phone वर पाहतात
+  .help-who कोण: तुमचा credit customer
+  +howVideo('customer-phone', 'तुमचे statement phone वर पाहा', true, 'mr')
+  p प्रत्येक credit customer चा स्वतःचा login आहे, म्हणून ते तुम्हाला phone न करता कधीही पाहू शकतात की किती बाकी आहे. हा video त्यांच्या username आणि password सोबत पाठवा.
+  ol.help-steps
+    li
+      | Customer त्यांच्या phone वर
+      strong  petromath.co.in
+      |  उघडतात आणि तुम्ही पाठवलेल्या username आणि password ने sign in करतात (पाहा:
+      a(href='#mr-add-customer')  Credit customer जोडा
+      | ).
+    li त्यांचे statement लगेच उघडते: opening balance, प्रत्येक bill (date, bill number, product, litre, गाडी) आणि प्रत्येक payment, प्रत्येक line नंतर balance, आणि शेवटी closing balance.
+    li
+      | दुसरा period पाहण्यासाठी ते
+      strong  Date Range
+      |  (जसे Last Month) निवडून
+      strong  Go
+      |  tap करतात.
+    li हिरवे button statement PDF मध्ये download करते; निळे print करते.
+    li
+      | Menu (☰) मधून ते
+      strong  Change Password
+      |  करू शकतात.
+  h3 माहीत असावे
+  ul
+    li Customer ला फक्त त्यांचे स्वतःचे bills आणि payments दिसतात.
+    li Password विसरले, तर Setup → Customers मध्ये त्यांच्या login शेजारी Reset Password वापरा.
+
+section#mr-accounting
+  h2 16. Accounts तयार करा, Profit &amp; Loss पाहा
+  .help-who कोण: Owner (Admin), महिन्यातून एकदा
+  +howVideo('accounting', 'accounts तयार करा, Profit & Loss पाहा', false, 'mr')
+  p महिन्याच्या shifts, bills, invoices आणि bank lines accounting entries मध्ये बदला, मग तुमचा profit आणि तो कसा झाला, ते पाहा.
+  ol.help-steps
+    li
+      strong Accounting → GL Control
+      |  उघडा. (खालच्या steps फक्त owner, म्हणजे Admin, चालवू शकतात.)
+    li
+      strong Generate Events
+      |  वर period निवडा (जसे
+      strong  Last Month
+      | ) आणि
+      strong  Generate Missing Events
+      |  वर click करा. त्या period ची प्रत्येक sale, receipt, invoice आणि bank line accounts साठी queue मध्ये लागते.
+    li
+      strong Events Monitor
+      |  वर
+      strong  View
+      |  click करा, queue दिसेल. Eye button प्रत्येक event मागचा transaction दाखवते.
+    li
+      strong Create Accounting
+      |  वर तोच period निवडा आणि
+      strong  Run Create Accounting
+      |  वर click करा. PetroMath vouchers लिहितो आणि किती झाले ते सांगतो.
+    li
+      strong Accounting → Profit &amp; Loss
+      |  उघडा, period निवडा आणि
+      strong  View
+      |  वर click करा: income, खर्च आणि net profit.
+    li कोणत्याही ledger च्या नावावर click करा, त्याचा Ledger Report उघडतो: त्या figure मागची प्रत्येक entry, date, voucher आणि description सोबत.
+  h3 माहीत असावे
+  ul
+    li दोन्ही steps पुन्हा चालवणे safe आहे: आधीच queue झालेले events आणि तयार झालेले vouchers पुन्हा होत नाहीत.
+    li ज्या dates ची shift अजून draft मध्ये आहे त्या सोडल्या जातात. Shift close करा, मग Create Accounting पुन्हा चालवा.
+    li एखादा event Error दाखवत असेल, तर eye button ने उघडा, कारण दुरुस्त करा (बहुतेक वेळा ledger नसतो), मग Retry.
+    li P&amp;L मधला चुकीचा figure सहसा चुकीच्या tag केलेल्या bank किंवा SAP line मुळे येतो: ledger उघडा, line शोधा, आणि तिचा tag दुरुस्त करा.
