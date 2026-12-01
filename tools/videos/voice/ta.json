@@ -291,6 +291,7 @@
   "Open Daily Operations, then Day Close.": "Daily Operations open பண்ணி, Day Close click பண்ணுங்க.",
   "Here 09-Nov is already generated (Draft). Click Continue Day Close.": "இங்க November 9 ஏற்கனவே generate ஆகியிருக்கு, Draft-ல. Continue Day Close click பண்ணுங்க.",
   "Click SAVE, then CLOSE.": "SAVE click பண்ணி, அப்புறம் CLOSE click பண்ணுங்க.",
+  "Type the name of the person closing the day.": "Day Close பண்றவங்க பேரை type பண்ணுங்க.",
   "Confirm with OK. A closed day can no longer be changed.": "OK குடுத்து confirm பண்ணுங்க. Close ஆன நாளை அப்புறம் மாத்த முடியாது.",
   "Closing the day opens its Day-Close Report: the whole day's business on one page.": "நாளை close பண்ணா, அதோட Day-Close Report open ஆகும்: முழு நாள் business-உம் ஒரே page-ல.",
   "It is ready for any day: pick the date and click Go. The green button downloads it as a PDF to share.": "எந்த நாளுக்கும் இது ready: date select பண்ணி Go click பண்ணுங்க. பச்சை button, share பண்ண PDF-ஆ download பண்ணும்.",
@@ -370,5 +371,11 @@
   "Open Setup, then Users.": "Setup open பண்ணி, Users போங்க.",
   "Open Setup, then Products.": "Setup open பண்ணி, Products போங்க.",
   "Customers are added by the owner (Admin). Open Setup, then Customers.": "Customers-ஐ owner (Admin) தான் சேர்ப்பாங்க. Setup open பண்ணி, Customers போங்க.",
-  "Setup.": "Setup."
+  "Setup.": "Setup.",
+  "Click the figure to see how it was worked out.": "இந்த figure எப்படி வந்துச்சுன்னு பார்க்க, அதை click பண்ணுங்க.",
+  "Sales and collections, less what did not come in as cash, against the cash counted.": "Sales, collections, அதுல cash-ஆ வராதது கழிச்சு, எண்ணின cash-ஓட compare பண்ணும்.",
+  "To send the shift to the owner, click Download PDF.": "Shift-ஐ owner-க்கு அனுப்ப, Download PDF click பண்ணுங்க.",
+  "The Shift Summary: readings, sales, credit, digital, expenses and the excess or shortage, on one page.": "Shift Summary: readings, sales, credit, digital, expenses, excess அல்லது shortage, எல்லாம் ஒரே page-ல.",
+  "Share it on WhatsApp, or print it.": "WhatsApp-ல அனுப்புங்க, இல்லன்னா print பண்ணுங்க.",
+  "At the bottom: the cash counted, and the excess or shortage.": "கடைசியில: எண்ணின cash, அப்புறம் excess அல்லது shortage."
 }
