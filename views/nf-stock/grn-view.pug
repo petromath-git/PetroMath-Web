@@ -1,0 +1,61 @@
+extends ../layout
+include _common
+
+block content
+    +nfStyles()
+    .nf-wrap
+        +nfHeader('GRN-' + grn.grn_no, 'Goods Received Note')
+        .d-print-none.mb-3
+            a.btn.btn-secondary.btn-sm.mr-2(href="/nf-stock/grn") Back
+            button.btn.btn-primary.btn-sm(type="button" onclick="window.print()") Print
+
+        .nf-print
+            h5.d-none.d-print-block Goods Received Note GRN-#{grn.grn_no} · #{user.location_code}
+            table.table.table-sm.table-borderless.mb-2(style="max-width:640px")
+                tr
+                    th(style="width:35%") Supplier
+                    td= grn.supplier_name
+                tr
+                    th Invoice
+                    td #{grn.invoice_number} · #{fmtDate(grn.invoice_date)}
+                tr
+                    th Received on
+                    td= fmtDate(grn.grn_date_str)
+                tr
+                    th Received by
+                    td= grn.received_by_name
+                tr
+                    th Stored in
+                    td= stores[grn.store_code] || grn.store_code
+                if grn.remarks
+                    tr
+                        th Remarks
+                        td= grn.remarks
+                tr
+                    th Entered by
+                    td= grn.created_by
+
+            table.table.table-sm.table-bordered
+                thead.thead-light
+                    tr
+                        th Product
+                        th.nf-num Billed (invoice)
+                        th.nf-num Received
+                        th.nf-num Short
+                        th.nf-num Damaged
+                        th Reason
+                tbody
+                    each l in grn.lines
+                        tr
+                            td= l.product_name
+                            td.nf-num= fmtQty(l.billed)
+                            td.nf-num= fmtQty(l.received_qty)
+                            td.nf-num= Number(l.short_qty) ? fmtQty(l.short_qty) : '-'
+                            td.nf-num= Number(l.damaged_qty) ? fmtQty(l.damaged_qty) : '-'
+                            td= l.reason || ''
+            p.small.text-muted Billed is the invoice total for the product; an earlier GRN may have taken part of it.
+
+            .d-flex.justify-content-between.mt-5
+                div(style="width:45%; border-top:1px solid #000; padding-top:4px") Received by: #{grn.received_by_name}
+                div(style="width:45%; border-top:1px solid #000; padding-top:4px") Oil Room in charge#{incharge ? ': ' + incharge : ''}
+    +nfScript()

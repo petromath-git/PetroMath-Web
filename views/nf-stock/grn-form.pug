@@ -1,0 +1,112 @@
+extends ../layout
+include _common
+
+block content
+    +nfStyles()
+    .nf-wrap
+        +nfHeader('New GRN', invoice.supplier_name + ' · Invoice ' + invoice.invoice_number + ' · ' + fmtDate(invoice.invoice_date))
+
+        if blocked
+            .alert.alert-warning= blocked
+            a.btn.btn-secondary(href="/nf-stock/grn") Back
+        else
+            form#grnForm(novalidate)
+                .form-row
+                    .form-group.col-6.col-md-3
+                        label.font-weight-bold(for="grnDate") Received on
+                        input.form-control#grnDate(type="date" value=today min=invoice.invoice_date max=today required)
+                    .form-group.col-6.col-md-3
+                        label.font-weight-bold(for="receivedBy") Received by
+                        select.form-control#receivedBy(required)
+                            option(value="") Pick…
+                            each p in persons
+                                option(value=p.person_id selected=(String(p.person_id) === String(defaultPersonId)))= p.person_name + ' (' + p.role + ')'
+                    .form-group.col-6.col-md-3
+                        label.font-weight-bold(for="store") Stored in
+                        select.form-control#store
+                            each label, code in stores
+                                option(value=code selected=(code === 'OIL_ROOM'))= label
+                    .form-group.col-12.col-md-3
+                        label.font-weight-bold(for="remarks") Remarks
+                        input.form-control#remarks(type="text" maxlength="500")
+
+                p.small.text-muted.mb-2
+                    | Enter what actually arrived. #[strong Short] = billed but not delivered. #[strong Damaged] = delivered but not usable.
+                    | Neither goes into stock. Leave a product blank if it hasn't come yet; a later GRN can take it.
+                .mb-2
+                    button.btn.btn-sm.btn-outline-primary#fillAll(type="button") Everything arrived (fill received = left)
+
+                //- One block per product: table on desktop, stacked on phones
+                .table-responsive
+                    table.table.table-sm#grnLines
+                        thead.thead-light.d-none.d-md-table-header-group
+                            tr
+                                th Product
+                                th.nf-num Billed
+                                th.nf-num Left to receive
+                                th.nf-num Received
+                                th.nf-num Short
+                                th.nf-num Damaged
+                                th Reason (short / damaged)
+                        tbody
+                            each l in lines
+                                tr.grn-line(data-product=l.product_id data-left=l.left)
+                                    td
+                                        strong= l.product_name
+                                        .small.text-muted.d-md-none Billed #{fmtQty(l.billed)} · left #{fmtQty(l.left)}
+                                    td.nf-num.d-none.d-md-table-cell= fmtQty(l.billed)
+                                    td.nf-num.d-none.d-md-table-cell= fmtQty(l.left)
+                                    if l.left > 0
+                                        td
+                                            input.form-control.form-control-sm.nf-qty-input.q-recv(type="number" min="0" step="any" inputmode="decimal" placeholder="Received")
+                                        td
+                                            input.form-control.form-control-sm.nf-qty-input.q-short(type="number" min="0" step="any" inputmode="decimal" placeholder="Short")
+                                        td
+                                            input.form-control.form-control-sm.nf-qty-input.q-dmg(type="number" min="0" step="any" inputmode="decimal" placeholder="Damaged")
+                                        td
+                                            input.form-control.form-control-sm.q-reason(type="text" maxlength="200" placeholder="Reason")
+                                    else
+                                        td.text-muted.small(colspan="4") Fully accounted
+                .d-flex.mt-3
+                    a.btn.btn-secondary.mr-2(href="/nf-stock/grn") Cancel
+                    button.btn.btn-success#saveGrn(type="button") Save GRN
+    +nfScript()
+    if !blocked
+        script.
+            (function () {
+                var INVOICE_ID = !{JSON.stringify(invoice.lubes_hdr_id)};
+                document.getElementById('fillAll').addEventListener('click', function () {
+                    document.querySelectorAll('.grn-line').forEach(function (tr) {
+                        var inp = tr.querySelector('.q-recv');
+                        if (inp && !inp.value) inp.value = tr.dataset.left;
+                    });
+                });
+                document.getElementById('saveGrn').addEventListener('click', async function () {
+                    var lines = [], err = null;
+                    document.querySelectorAll('.grn-line').forEach(function (tr) {
+                        if (!tr.querySelector('.q-recv')) return;
+                        var v = function (c) { return tr.querySelector(c).value.trim(); };
+                        var recv = Number(v('.q-recv') || 0), sh = Number(v('.q-short') || 0), dm = Number(v('.q-dmg') || 0);
+                        if (recv + sh + dm <= 0) return;
+                        var left = Number(tr.dataset.left);
+                        var name = tr.querySelector('strong').textContent;
+                        if (recv + sh + dm > left + 0.0005) err = err || (name + ': only ' + left + ' is left on this invoice.');
+                        if ((sh > 0 || dm > 0) && !v('.q-reason')) err = err || (name + ': give a reason for the short / damaged qty.');
+                        lines.push({ product_id: tr.dataset.product, received_qty: recv, short_qty: sh, damaged_qty: dm, reason: v('.q-reason') });
+                    });
+                    if (!err && !lines.length) err = 'Enter at least one quantity.';
+                    if (!err && !document.getElementById('receivedBy').value) err = 'Pick who received the goods.';
+                    if (err) { nf.show(err); return; }
+                    var btn = this; btn.disabled = true;
+                    var d = await nf.send('POST', '/nf-stock/grn', {
+                        lubes_hdr_id: INVOICE_ID,
+                        grn_date: document.getElementById('grnDate').value,
+                        received_by_id: document.getElementById('receivedBy').value,
+                        store_code: document.getElementById('store').value,
+                        remarks: document.getElementById('remarks').value,
+                        lines: lines
+                    });
+                    if (!d.success) { nf.show(d.error); btn.disabled = false; return; }
+                    location.href = '/nf-stock/grn/' + d.grn_id;
+                });
+            })();

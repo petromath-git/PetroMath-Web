@@ -1,0 +1,83 @@
+extends ../layout
+include _common
+
+block content
+    +nfStyles()
+    .nf-wrap
+        +nfHeader('Lube Room & Rack', 'Stock in the Oil Room and on the Display Rack (' + user.location_code + ')')
+
+        .alert.alert-light.border.py-2.mb-3
+            if holder
+                | Rack held by #[strong= holder.person_name] since #{fmtDate(holder.since)} #{holder.since ? holder.since.slice(11, 16) : ''}.
+            else
+                | No one holds the Rack yet.
+                a.ml-1(href="/nf-stock/handover") Record the first handover
+                | .
+
+        form.form-inline.mb-3(method="GET" action="/nf-stock")
+            label.mr-2(for="asOf") Stock as on
+            input.form-control.form-control-sm.mr-2#asOf(type="date" name="date" value=asOf min=startDate max=today)
+            .custom-control.custom-checkbox.mr-2
+                input.custom-control-input#showAll(type="checkbox" name="all" value="1" checked=showAll)
+                label.custom-control-label(for="showAll") Show products with no stock
+            button.btn.btn-primary.btn-sm(type="submit") Show
+
+        if negatives
+            .alert.alert-warning.py-2
+                | #{negatives} product(s) show less than zero. Usually a move to the Rack or a GRN hasn't been entered yet.
+
+        p.small.text-muted.mb-2
+            | #[strong Not received] = billed on a purchase invoice but not yet in a GRN (pending, short or damaged).
+            | The Stock Summary report counts it already, so Oil Room + Rack + Not received = Stock Summary.
+
+        //- Desktop table
+        .d-none.d-lg-block
+            table.table.table-sm.table-hover.table-striped
+                thead.thead-dark
+                    tr
+                        th Product
+                        th.nf-num Oil Room
+                        th.nf-num Display Rack
+                        th.nf-num Not received
+                        th.nf-num Stock Summary
+                tbody
+                    each r in rows
+                        tr
+                            td
+                                | #{r.product_name}
+                                small.text-muted.ml-1= r.unit
+                            td.nf-num(class=(r.room < 0 ? 'nf-neg' : ''))= fmtQty(r.room)
+                            td.nf-num(class=(r.rack < 0 ? 'nf-neg' : ''))= fmtQty(r.rack)
+                            td.nf-num= r.not_received ? fmtQty(r.not_received) : '-'
+                            td.nf-num.text-muted= r.book === null ? 'no opening' : fmtQty(r.book)
+                    else
+                        tr
+                            td.text-center(colspan="5") No lube stock.
+                if rows.length
+                    tfoot
+                        tr.font-weight-bold
+                            td Total
+                            td.nf-num= fmtQty(totals.room)
+                            td.nf-num= fmtQty(totals.rack)
+                            td.nf-num= fmtQty(totals.not_received)
+                            td
+
+        //- Phone cards
+        .d-lg-none
+            each r in rows
+                .card.nf-card.mb-2
+                    .card-body.py-2.px-3
+                        strong= r.product_name
+                        .nf-kv
+                            span Oil Room
+                            span(class=(r.room < 0 ? 'nf-neg' : ''))= fmtQty(r.room)
+                        .nf-kv
+                            span Display Rack
+                            span(class=(r.rack < 0 ? 'nf-neg' : ''))= fmtQty(r.rack)
+                        if r.not_received
+                            .nf-kv.text-muted
+                                span Not received
+                                span= fmtQty(r.not_received)
+            else
+                .alert.alert-info No lube stock.
+    +nfScript()
