@@ -117,7 +117,7 @@ module.exports = {
 
     // Cash + credit + 2T sales per product between two dates (all shifts, as the Stock Summary does)
     getSalesByProduct: (loc, fromDate, toDate, transaction) => q(
-        `SELECT product_id, SUM(qty) AS qty FROM (
+        `SELECT x.product_id, SUM(x.qty) AS qty FROM (
             SELECT cs.product_id, cs.qty
               FROM t_cashsales cs JOIN t_closing c ON c.closing_id = cs.closing_id
              WHERE c.location_code = :loc AND DATE(c.closing_date) BETWEEN :s AND :d
@@ -131,7 +131,7 @@ module.exports = {
              WHERE c.location_code = :loc AND DATE(c.closing_date) BETWEEN :s AND :d
          ) x
          JOIN m_product p ON p.product_id = x.product_id AND ${PRODUCT_FILTER}
-         GROUP BY product_id`, { loc, s: fromDate, d: toDate }, transaction),
+         GROUP BY x.product_id`, { loc, s: fromDate, d: toDate }, transaction),
 
     // ---------------------------------------------------------------
     // GRN
