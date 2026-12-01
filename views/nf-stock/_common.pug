@@ -1,0 +1,66 @@
+//- Shared bits for the Lube Room & Rack pages (tkt #510)
+mixin nfHeader(heading, sub)
+    .nf-header.d-print-none
+        .d-flex.flex-wrap.justify-content-between.align-items-center
+            div.mb-2
+                h4.mb-0.text-primary= heading
+                if sub
+                    small.text-muted= sub
+            .small.text-muted.mb-2.text-md-right
+                | Tracking from #[strong= fmtDate(startDate)]
+                if incharge
+                    br
+                    | Oil Room in charge: #[strong= incharge]
+        ul.nav.nav-pills.nf-tabs
+            li.nav-item
+                a.nav-link(href="/nf-stock" class=(active === 'position' ? 'active' : '')) Stock
+            li.nav-item
+                a.nav-link(href="/nf-stock/grn" class=(active === 'grn' ? 'active' : '')) GRN
+            li.nav-item
+                a.nav-link(href="/nf-stock/moves" class=(active === 'moves' ? 'active' : '')) Room ⇄ Rack
+            li.nav-item
+                a.nav-link(href="/nf-stock/handover" class=(active === 'handover' ? 'active' : '')) Rack Handover
+    div#nfAlert.alert.d-print-none(role="alert" style="display:none; white-space:pre-line;")
+
+mixin nfStyles()
+    style.
+        .nf-wrap { padding: 12px 15px 40px; }
+        .nf-header { border-bottom: 2px solid #dee2e6; margin-bottom: 12px; }
+        .nf-tabs { margin-bottom: 8px; flex-wrap: nowrap; overflow-x: auto; }
+        .nf-tabs .nav-link { padding: .35rem .8rem; white-space: nowrap; }
+        .nf-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .nf-neg { color: #c0392b; font-weight: 600; }
+        .nf-card { border-left: 4px solid #007bff; }
+        .nf-card .nf-kv { display: flex; justify-content: space-between; font-size: .9rem; }
+        .nf-qty-input { max-width: 110px; text-align: right; }
+        @media (max-width: 991px) { .nf-qty-input { max-width: none; } }
+        @media print {
+            .nf-wrap { padding: 0; }
+            body { background: #fff !important; }
+            .sidebar, .top-bar, .preview-mode-banner, #static-snackbar, #snackbar { display: none !important; }
+            .main-content { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+            .content-wrapper { padding: 0 !important; }
+        }
+
+mixin nfScript()
+    script.
+        window.nf = {
+            show: function (msg, type) {
+                var el = document.getElementById('nfAlert');
+                el.className = 'alert d-print-none alert-' + (type || 'danger');
+                el.textContent = msg;
+                el.style.display = 'block';
+                window.scrollTo(0, 0);
+            },
+            send: async function (method, url, body) {
+                var r = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: body ? JSON.stringify(body) : undefined
+                });
+                var data;
+                try { data = await r.json(); } catch (e) { data = { success: false, error: 'Unexpected reply from the server (' + r.status + ').' }; }
+                data.status = r.status;
+                return data;
+            }
+        };

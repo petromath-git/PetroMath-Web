@@ -322,6 +322,12 @@ deleteLubesInvoice: async (req, res, next) => {
         const invoice = await LubesInvoiceHeader.findOne({ where: { lubes_hdr_id: parseInt(req.query.id) || 0, location_code: req.user.location_code } });
         if (!invoice) return res.status(404).send({ error: 'Invoice not found.' });
         if (invoice.closing_status !== 'DRAFT') return res.status(400).send({ error: 'Only draft invoices can be deleted.' });
+        // Lube Room & Rack (tkt #510): a GRN's stock hangs off its invoice
+        const [{ n: grnCount }] = await db.sequelize.query(
+            `SELECT COUNT(*) AS n FROM t_nf_grn WHERE lubes_hdr_id = :id`,
+            { replacements: { id: invoice.lubes_hdr_id }, type: db.Sequelize.QueryTypes.SELECT }
+        ).catch(() => [{ n: 0 }]);   // table not there yet on a bunk/DB without the migration
+        if (Number(grnCount) > 0) return res.status(400).send({ error: 'This invoice has a GRN (Lube Room & Rack). Delete the GRN first.' });
 
         // Take the draft's quantities back out of m_product.qty (added on save)
         const lines = await LubesInvoiceLine.findAll({ where: { lubes_hdr_id: invoice.lubes_hdr_id } });

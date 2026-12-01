@@ -635,6 +635,7 @@ app.use('/bills', billsRoutes);
 app.use('/usage-dashboard', usageDashboardRoutes);
 app.use('/menu-management', menuManagementRoutes);
 app.use('/reports/stock', stockReportsRoutes);
+app.use('/nf-stock', require('./routes/nf-stock-routes'));   // Lube Room & Rack (tkt #510)
 app.use('/credit-master', creditMasterRoutes);
 app.use('/location-master', locationMasterRoutes);
 app.use('/masters/pump-tank',pumpTankRoutes);

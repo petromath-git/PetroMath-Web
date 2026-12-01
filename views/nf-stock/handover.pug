@@ -1,0 +1,160 @@
+extends ../layout
+include _common
+
+block content
+    - var isDraft = h.status === 'DRAFT'
+    +nfStyles()
+    .nf-wrap
+        +nfHeader('Rack Handover #' + h.handover_no, (h.from_person_name || '(start)') + ' → ' + h.to_person_name)
+
+        .d-print-none.mb-3
+            a.btn.btn-secondary.btn-sm.mr-2(href="/nf-stock/handover") Back
+            button.btn.btn-primary.btn-sm.mr-2(type="button" onclick="window.print()") Print
+            if isDraft
+                button.btn.btn-outline-danger.btn-sm#delHo(type="button") Delete draft
+
+        if isDraft
+            .alert.alert-info.d-print-none.py-2
+                | #{h.to_person_name}: count what is on the Rack and enter it below. Leave a count blank to accept the book figure.
+                | #[strong Save] keeps the draft; the books are re-read each time, so sales entered meanwhile are included.
+                | #[strong Confirm] locks it and posts any difference as a Rack stock adjustment against this handover.
+
+        .nf-print
+            h5.d-none.d-print-block Display Rack Handover ##{h.handover_no} · #{user.location_code}
+            table.table.table-sm.table-borderless.mb-2(style="max-width:640px")
+                tr
+                    th(style="width:35%") Handed over by
+                    td= h.from_person_name || '(start of tracking)'
+                tr
+                    th Taken over by
+                    td= h.to_person_name
+                tr
+                    th Date
+                    td= fmtDate(h.handover_date_str)
+                if h.closing_id
+                    tr
+                        th Shift
+                        td ##{h.closing_id} · #{fmtDate(h.closing_date_str)}
+                tr
+                    th Status
+                    td= isDraft ? 'Draft (not confirmed)' : 'Confirmed ' + fmtDate(h.confirmed_at_str) + ' ' + (h.confirmed_at_str || '').slice(11) + ' by ' + h.confirmed_by
+                if h.remarks
+                    tr
+                        th Remarks
+                        td= h.remarks
+
+            table.table.table-sm.table-bordered#hoLines
+                thead.thead-light
+                    tr
+                        th Product
+                        th.nf-num Last handover
+                        th.nf-num In (Oil Room / GRN)
+                        th.nf-num Back to Oil Room
+                        th.nf-num Sold
+                        th.nf-num As per books
+                        th.nf-num(style="width:120px") Counted
+                        th.nf-num Difference
+                tbody
+                    each l in h.lines
+                        - var diff = (l.counted_qty === null) ? null : Number(l.counted_qty) - Number(l.expected_qty)
+                        tr.ho-line(data-product=l.product_id data-expected=l.expected_qty)
+                            td= l.product_name
+                            td.nf-num= fmtQty(l.opening_qty)
+                            td.nf-num= Number(l.moved_in_qty) ? fmtQty(l.moved_in_qty) : '-'
+                            td.nf-num= Number(l.moved_out_qty) ? fmtQty(l.moved_out_qty) : '-'
+                            td.nf-num= fmtQty(l.sold_qty)
+                            td.nf-num.font-weight-bold(class=(Number(l.expected_qty) < 0 ? 'nf-neg' : ''))= fmtQty(l.expected_qty)
+                            td.nf-num
+                                if isDraft
+                                    input.form-control.form-control-sm.nf-qty-input.ho-count.d-print-none(type="number" min="0" step="any" inputmode="decimal" value=(l.counted_qty === null ? '' : fmtQty(l.counted_qty)))
+                                    span.d-none.d-print-inline= l.counted_qty === null ? '' : fmtQty(l.counted_qty)
+                                else
+                                    = l.counted_qty === null ? '' : fmtQty(l.counted_qty)
+                            td.nf-num.ho-diff(class=(diff !== null && diff < 0 ? 'nf-neg' : ''))= diff === null || Math.abs(diff) < 0.0005 ? '' : fmtQty(diff)
+                    else
+                        tr
+                            td.text-center.text-muted(colspan="8") Nothing on the Rack as per the books.
+
+            if isDraft && extraProducts.length
+                .form-inline.d-print-none.mb-3
+                    label.mr-2(for="extraProduct") Found something not listed?
+                    select.form-control.form-control-sm.mr-2#extraProduct
+                        option(value="") Pick product…
+                        each p in extraProducts
+                            option(value=p.product_id)= p.product_name
+                    button.btn.btn-sm.btn-outline-primary#addExtra(type="button") Add
+
+            p.small.text-muted
+                | Sold = last handover + in − back − as per books (cash, credit and 2T sales, plus any other Rack adjustment).
+                | A negative difference is a shortage at handover.
+
+            .d-flex.justify-content-between.mt-5
+                div(style="width:45%; border-top:1px solid #000; padding-top:4px") Handed over: #{h.from_person_name || ''}
+                div(style="width:45%; border-top:1px solid #000; padding-top:4px") Taken over: #{h.to_person_name}
+
+        if isDraft
+            .d-print-none.mt-3
+                button.btn.btn-primary.mr-2#saveHo(type="button") Save draft
+                button.btn.btn-success#confirmHo(type="button") Confirm handover
+
+    +nfScript()
+    if isDraft
+        script.
+            (function () {
+                var ID = !{JSON.stringify(h.handover_id)};
+                var extra = [];   // products added by hand: { product_id, counted_qty }
+                function collect() {
+                    var counts = [];
+                    document.querySelectorAll('.ho-line').forEach(function (tr) {
+                        var inp = tr.querySelector('.ho-count');
+                        counts.push({ product_id: tr.dataset.product, counted_qty: inp ? inp.value.trim() : '' });
+                    });
+                    return counts.concat(extra);
+                }
+                document.querySelectorAll('.ho-count').forEach(function (inp) {
+                    inp.addEventListener('input', function () {
+                        var tr = inp.closest('tr');
+                        var cell = tr.querySelector('.ho-diff');
+                        if (inp.value.trim() === '') { cell.textContent = ''; cell.classList.remove('nf-neg'); return; }
+                        var d = Math.round((Number(inp.value) - Number(tr.dataset.expected)) * 1000) / 1000;
+                        cell.textContent = d ? String(d) : '';
+                        cell.classList.toggle('nf-neg', d < 0);
+                    });
+                });
+                var addBtn = document.getElementById('addExtra');
+                if (addBtn) addBtn.addEventListener('click', async function () {
+                    var sel = document.getElementById('extraProduct');
+                    if (!sel.value) return;
+                    var q = prompt('How many of ' + sel.options[sel.selectedIndex].text + ' are on the Rack?');
+                    if (q === null || q.trim() === '' || isNaN(Number(q))) return;
+                    extra.push({ product_id: sel.value, counted_qty: q.trim() });
+                    await send(false);
+                });
+                async function send(confirmIt) {
+                    var d = await nf.send('POST', '/nf-stock/handover/' + ID + '/counts', { counts: collect(), confirm: confirmIt });
+                    if (!d.success) { nf.show(d.error); return false; }
+                    if (confirmIt) {
+                        var msg = 'Handover confirmed.';
+                        if (d.posted && d.posted.length) msg += ' Posted ' + d.posted.length + ' Rack adjustment(s) for the count difference.';
+                        if (d.skipped && d.skipped.length) msg += ' Not posted (no opening stock set): ' + d.skipped.join(', ') + '.';
+                        alert(msg);
+                    }
+                    location.reload();
+                    return true;
+                }
+                document.getElementById('saveHo').addEventListener('click', function () { send(false); });
+                document.getElementById('confirmHo').addEventListener('click', function () {
+                    var diffs = 0;
+                    document.querySelectorAll('.ho-diff').forEach(function (c) { if (c.textContent.trim()) diffs++; });
+                    var msg = 'Confirm the handover to ' + !{JSON.stringify(h.to_person_name || '').replace(/</g, '\\u003c')} + '?';
+                    if (diffs) msg += '\n\n' + diffs + ' product(s) have a count difference. They will be posted as Rack stock adjustments.';
+                    msg += '\n\nThe books are re-read first, so a difference can change if sales were entered meanwhile.';
+                    if (confirm(msg)) send(true);
+                });
+                document.getElementById('delHo').addEventListener('click', async function () {
+                    if (!confirm('Delete this handover draft?')) return;
+                    var d = await nf.send('DELETE', '/nf-stock/handover/' + ID);
+                    if (!d.success) { nf.show(d.error); return; }
+                    location.href = '/nf-stock/handover';
+                });
+            })();

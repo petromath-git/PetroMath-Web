@@ -1,0 +1,169 @@
+extends ../layout
+include _common
+
+block content
+    +nfStyles()
+    .nf-wrap
+        +nfHeader('Oil Room ⇄ Display Rack', 'Record stock taken to the Rack, or sent back to the Oil Room')
+
+        .card.mb-4
+            .card-body
+                form#moveForm(novalidate)
+                    .form-row
+                        .form-group.col-12.col-md-4
+                            label.font-weight-bold Direction
+                            .btn-group.btn-group-toggle.d-flex(data-toggle="buttons")
+                                label.btn.btn-outline-primary.active.flex-fill
+                                    input(type="radio" name="direction" value="TO_RACK" checked)
+                                    | Oil Room → Rack
+                                label.btn.btn-outline-primary.flex-fill
+                                    input(type="radio" name="direction" value="TO_ROOM")
+                                    | Rack → Oil Room
+                        .form-group.col-6.col-md-2
+                            label.font-weight-bold(for="moveDate") Date
+                            input.form-control#moveDate(type="date" value=today min=startDate max=today)
+                        .form-group.col-6.col-md-3
+                            label.font-weight-bold(for="movedBy") Moved by
+                            select.form-control#movedBy
+                                option(value="") Pick…
+                                each p in persons
+                                    option(value=p.person_id selected=(String(p.person_id) === String(defaultPersonId)))= p.person_name
+                        .form-group.col-12.col-md-3
+                            label.font-weight-bold(for="moveRemarks") Remarks
+                            input.form-control#moveRemarks(type="text" maxlength="300")
+
+                    table.table.table-sm.mb-2#moveRows
+                        thead.thead-light
+                            tr
+                                th Product
+                                th.nf-num.d-none.d-md-table-cell Oil Room now
+                                th.nf-num.d-none.d-md-table-cell Rack now
+                                th.nf-num(style="width:130px") Qty
+                                th(style="width:40px")
+                        tbody
+                    button.btn.btn-sm.btn-outline-primary#addRow(type="button") + Add product
+                    .mt-3
+                        button.btn.btn-success#saveMove(type="button") Save
+
+        h6 Moves entered
+        form.form-inline.mb-2(method="GET" action="/nf-stock/moves")
+            label.mr-2 From
+            input.form-control.form-control-sm.mr-2(type="date" name="from" value=from min=startDate max=today)
+            label.mr-2 To
+            input.form-control.form-control-sm.mr-2(type="date" name="to" value=to min=startDate max=today)
+            button.btn.btn-sm.btn-primary(type="submit") Show
+
+        .d-none.d-lg-block
+            table.table.table-sm.table-hover
+                thead.thead-light
+                    tr
+                        th Date
+                        th Product
+                        th From → To
+                        th.nf-num Qty
+                        th Moved by
+                        th Remarks
+                        th Entered by
+                        th
+                tbody
+                    each m in moves
+                        tr
+                            td= fmtDate(m.move_date)
+                            td= m.product_name
+                            td #{stores[m.from_store]} → #{stores[m.to_store]}
+                            td.nf-num= fmtQty(m.qty)
+                            td= m.moved_by_name
+                            td= m.remarks || ''
+                            td= m.created_by
+                            td
+                                if canDelete || (m.created_by === user.User_Name && m.created_on === today)
+                                    button.btn.btn-sm.btn-outline-danger.nf-del-move(type="button" data-id=m.move_id) Delete
+                    else
+                        tr
+                            td.text-center.text-muted(colspan="8") No moves in these dates.
+        .d-lg-none
+            each m in moves
+                .card.mb-2
+                    .card-body.py-2.px-3
+                        .d-flex.justify-content-between
+                            strong= m.product_name
+                            span= fmtQty(m.qty)
+                        .small.text-muted #{fmtDate(m.move_date)} · #{stores[m.from_store]} → #{stores[m.to_store]} · #{m.moved_by_name}
+                        if canDelete || (m.created_by === user.User_Name && m.created_on === today)
+                            button.btn.btn-sm.btn-outline-danger.mt-1.nf-del-move(type="button" data-id=m.move_id) Delete
+            else
+                .alert.alert-info No moves in these dates.
+
+    +nfScript()
+    script.
+        (function () {
+            var PRODUCTS = !{JSON.stringify(products).replace(/</g, '\\u003c')};
+            var tbody = document.querySelector('#moveRows tbody');
+            function fmt(n) { n = Math.round(n * 1000) / 1000; return String(n); }
+            function addRow() {
+                var tr = document.createElement('tr');
+                var sel = document.createElement('select');
+                sel.className = 'form-control form-control-sm mv-product';
+                sel.appendChild(new Option('Pick product…', ''));
+                PRODUCTS.forEach(function (p) { sel.appendChild(new Option(p.product_name, p.product_id)); });
+                var td1 = document.createElement('td'); td1.appendChild(sel);
+                var small = document.createElement('div'); small.className = 'small text-muted d-md-none mv-stock'; td1.appendChild(small);
+                var td2 = document.createElement('td'); td2.className = 'nf-num d-none d-md-table-cell mv-room';
+                var td3 = document.createElement('td'); td3.className = 'nf-num d-none d-md-table-cell mv-rack';
+                var td4 = document.createElement('td');
+                var qty = document.createElement('input');
+                qty.type = 'number'; qty.min = '0'; qty.step = 'any'; qty.inputMode = 'decimal';
+                qty.className = 'form-control form-control-sm nf-qty-input mv-qty';
+                td4.appendChild(qty);
+                var td5 = document.createElement('td');
+                var del = document.createElement('button');
+                del.type = 'button'; del.className = 'btn btn-sm btn-link text-danger'; del.textContent = '✕';
+                del.addEventListener('click', function () { tr.remove(); });
+                td5.appendChild(del);
+                sel.addEventListener('change', function () {
+                    var p = PRODUCTS.find(function (x) { return String(x.product_id) === sel.value; });
+                    td2.textContent = p ? fmt(p.room) : '';
+                    td3.textContent = p ? fmt(p.rack) : '';
+                    small.textContent = p ? ('Oil Room ' + fmt(p.room) + ' · Rack ' + fmt(p.rack)) : '';
+                });
+                [td1, td2, td3, td4, td5].forEach(function (td) { tr.appendChild(td); });
+                tbody.appendChild(tr);
+            }
+            addRow();
+            document.getElementById('addRow').addEventListener('click', addRow);
+
+            async function save(confirmShort) {
+                var rows = [];
+                tbody.querySelectorAll('tr').forEach(function (tr) {
+                    var pid = tr.querySelector('.mv-product').value;
+                    var q = tr.querySelector('.mv-qty').value.trim();
+                    if (pid && q) rows.push({ product_id: pid, qty: q });
+                });
+                if (!rows.length) { nf.show('Add at least one product with a quantity.'); return; }
+                if (!document.getElementById('movedBy').value) { nf.show('Pick who moved the stock.'); return; }
+                var btn = document.getElementById('saveMove'); btn.disabled = true;
+                var d = await nf.send('POST', '/nf-stock/moves', {
+                    direction: document.querySelector('input[name="direction"]:checked').value,
+                    move_date: document.getElementById('moveDate').value,
+                    moved_by_id: document.getElementById('movedBy').value,
+                    remarks: document.getElementById('moveRemarks').value,
+                    rows: rows,
+                    confirm_short: !!confirmShort
+                });
+                btn.disabled = false;
+                if (d.needConfirm) { if (confirm(d.error)) save(true); return; }
+                if (!d.success) { nf.show(d.error); return; }
+                location.reload();
+            }
+            document.getElementById('saveMove').addEventListener('click', function () { save(false); });
+
+            document.querySelectorAll('.nf-del-move').forEach(function (btn) {
+                btn.addEventListener('click', async function () {
+                    if (!confirm('Delete this move?')) return;
+                    btn.disabled = true;
+                    var d = await nf.send('DELETE', '/nf-stock/moves/' + btn.dataset.id);
+                    if (!d.success) { nf.show(d.error); btn.disabled = false; return; }
+                    location.reload();
+                });
+            });
+        })();

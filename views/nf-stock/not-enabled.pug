@@ -1,0 +1,10 @@
+extends ../layout
+
+block content
+    .container-fluid.py-3
+        h4.text-primary Lube Room &amp; Rack
+        .alert.alert-info.mt-3
+            p.mb-2 This is not turned on for #{user.location_code} yet.
+            p.mb-0
+                | It splits lube stock into the Oil Room and the Display Rack, with a GRN for every purchase and a handover between cashiers.
+                | To turn it on, set #[strong NONFUEL_STOCK_START_DATE] (YYYY-MM-DD) for this bunk in Location Config.

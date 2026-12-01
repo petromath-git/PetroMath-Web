@@ -1,0 +1,140 @@
+extends ../layout
+include _common
+
+block content
+    -
+        var STATUS = {
+            PENDING:  { label: 'GRN pending', cls: 'badge-secondary' },
+            PARTIAL:  { label: 'Part received', cls: 'badge-warning' },
+            SHORT:    { label: 'Received short', cls: 'badge-danger' },
+            RECEIVED: { label: 'Fully received', cls: 'badge-success' }
+        };
+        var PAY = {
+            PENDING:  'Hold payment',
+            PARTIAL:  'Hold payment',
+            SHORT:    'Pay after claiming the short qty',
+            RECEIVED: 'OK to pay'
+        };
+    +nfStyles()
+    .nf-wrap
+        +nfHeader('Goods Received (GRN)', 'Purchase invoices dated from ' + fmtDate(startDate))
+
+        p.small.text-muted
+            | Enter a GRN when the goods physically arrive: billed qty vs what was received, and who received it.
+            | One invoice can have more than one GRN. Pay the supplier only once the invoice shows #[span.badge.badge-success Fully received].
+
+        .btn-group.btn-group-sm.flex-wrap.mb-3(role="group")
+            a.btn(href="/nf-stock/grn" class=(filter === 'OPEN' ? 'btn-primary' : 'btn-outline-primary')) Open (#{(counts.PENDING || 0) + (counts.PARTIAL || 0) + (counts.SHORT || 0)})
+            each k in ['PENDING', 'PARTIAL', 'SHORT', 'RECEIVED']
+                a.btn(href="/nf-stock/grn?status=" + k class=(filter === k ? 'btn-primary' : 'btn-outline-primary')) #{STATUS[k].label} (#{counts[k] || 0})
+
+        h6.mt-2 Purchase invoices
+        //- Desktop
+        .d-none.d-lg-block
+            table.table.table-sm.table-hover
+                thead.thead-light
+                    tr
+                        th Invoice date
+                        th Invoice no
+                        th Supplier
+                        th.nf-num Billed qty
+                        th.nf-num Received
+                        th.nf-num Short / damaged
+                        th Status
+                        th Payment
+                        th
+                tbody
+                    each inv in invoices
+                        tr
+                            td= fmtDate(inv.invoice_date)
+                            td
+                                | #{inv.invoice_number}
+                                if inv.closing_status !== 'CLOSED'
+                                    span.badge.badge-light.border.ml-1 Draft
+                            td= inv.supplier_name
+                            td.nf-num= fmtQty(inv.billed)
+                            td.nf-num= fmtQty(inv.received)
+                            td.nf-num= (Number(inv.short_qty) + Number(inv.damaged)) ? fmtQty(Number(inv.short_qty) + Number(inv.damaged)) : '-'
+                            td
+                                span.badge(class=STATUS[inv.status].cls)= STATUS[inv.status].label
+                            td.small= PAY[inv.status]
+                            td.text-nowrap
+                                if inv.status === 'PENDING' || inv.status === 'PARTIAL'
+                                    a.btn.btn-sm.btn-success(href="/nf-stock/grn/new?invoice=" + inv.lubes_hdr_id) New GRN
+                    else
+                        tr
+                            td.text-center.text-muted(colspan="9") No invoices here.
+        //- Phone
+        .d-lg-none
+            each inv in invoices
+                .card.nf-card.mb-2
+                    .card-body.py-2.px-3
+                        .d-flex.justify-content-between
+                            strong= inv.supplier_name
+                            span.badge(class=STATUS[inv.status].cls)= STATUS[inv.status].label
+                        .small.text-muted Inv #{inv.invoice_number} · #{fmtDate(inv.invoice_date)}#{inv.closing_status !== 'CLOSED' ? ' · Draft' : ''}
+                        .nf-kv
+                            span Billed / received
+                            span #{fmtQty(inv.billed)} / #{fmtQty(inv.received)}
+                        .small.mt-1= PAY[inv.status]
+                        if inv.status === 'PENDING' || inv.status === 'PARTIAL'
+                            a.btn.btn-sm.btn-success.mt-2(href="/nf-stock/grn/new?invoice=" + inv.lubes_hdr_id) New GRN
+            else
+                .alert.alert-info No invoices here.
+
+        h6.mt-4 GRNs entered
+        .d-none.d-lg-block
+            table.table.table-sm.table-hover
+                thead.thead-light
+                    tr
+                        th GRN no
+                        th Received on
+                        th Invoice
+                        th Supplier
+                        th Received by
+                        th Stored in
+                        th.nf-num Received
+                        th.nf-num Short / damaged
+                        th
+                tbody
+                    each g in grns
+                        tr
+                            td
+                                a(href="/nf-stock/grn/" + g.grn_id) GRN-#{g.grn_no}
+                            td= fmtDate(g.grn_date)
+                            td= g.invoice_number
+                            td= g.supplier_name
+                            td= g.received_by_name
+                            td= stores[g.store_code] || g.store_code
+                            td.nf-num= fmtQty(g.received)
+                            td.nf-num= (Number(g.short_qty) + Number(g.damaged)) ? fmtQty(Number(g.short_qty) + Number(g.damaged)) : '-'
+                            td.text-nowrap
+                                a.btn.btn-sm.btn-outline-secondary(href="/nf-stock/grn/" + g.grn_id) View
+                                if canDelete
+                                    button.btn.btn-sm.btn-outline-danger.ml-1.nf-del-grn(type="button" data-id=g.grn_id data-no=g.grn_no) Delete
+                    else
+                        tr
+                            td.text-center.text-muted(colspan="9") No GRNs yet.
+        .d-lg-none
+            each g in grns
+                .card.mb-2
+                    .card-body.py-2.px-3
+                        .d-flex.justify-content-between
+                            a(href="/nf-stock/grn/" + g.grn_id)
+                                strong GRN-#{g.grn_no}
+                            span.small= fmtDate(g.grn_date)
+                        .small.text-muted #{g.supplier_name} · Inv #{g.invoice_number}
+                        .small Received by #{g.received_by_name} into #{stores[g.store_code] || g.store_code}
+            else
+                .alert.alert-info No GRNs yet.
+    +nfScript()
+    script.
+        document.querySelectorAll('.nf-del-grn').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                if (!confirm('Delete GRN-' + btn.dataset.no + '? Its stock will come out of the Oil Room / Rack.')) return;
+                btn.disabled = true;
+                var d = await nf.send('DELETE', '/nf-stock/grn/' + btn.dataset.id);
+                if (!d.success) { nf.show(d.error); btn.disabled = false; return; }
+                location.reload();
+            });
+        });

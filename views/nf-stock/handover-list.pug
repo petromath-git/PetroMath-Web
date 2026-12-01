@@ -1,0 +1,111 @@
+extends ../layout
+include _common
+
+block content
+    +nfStyles()
+    .nf-wrap
+        +nfHeader('Rack Handover', 'One cashier holds the Display Rack at a time')
+
+        .card.mb-3
+            .card-body
+                if holder
+                    p.mb-1 Rack held by #[strong= holder.person_name] since #{fmtDate(holder.since)} #{holder.since ? holder.since.slice(11, 16) : ''}.
+                    if holderShifts.length
+                        .alert.alert-warning.py-2.mb-2
+                            | #{holder.person_name} has closed #{holderShifts.length === 5 ? '5 or more shifts' : holderShifts.length + ' shift(s)'} since taking the Rack
+                            | (last: #{fmtDate(holderShifts[0].closing_date)}). Hand the Rack over to the next cashier.
+                else
+                    p.mb-2 No one holds the Rack yet. Start with a handover to the cashier now on duty and count what is on the Rack.
+
+                if draft
+                    .alert.alert-info.mb-0
+                        | Handover ##{draft.handover_no} (#{draft.from_person_name || 'start'} → #{draft.to_person_name}) is open.
+                        a.btn.btn-sm.btn-primary.ml-2(href="/nf-stock/handover/" + draft.handover_id) Continue
+                else
+                    form#hoForm.mt-2(novalidate)
+                        .form-row
+                            .form-group.col-12.col-md-4
+                                label.font-weight-bold(for="toPerson") Hand over to
+                                select.form-control#toPerson
+                                    option(value="") Pick…
+                                    each p in persons
+                                        if !holder || String(p.person_id) !== String(holder.person_id)
+                                            option(value=p.person_id)= p.person_name + ' (' + p.role + ')'
+                            if holder
+                                .form-group.col-12.col-md-4
+                                    label.font-weight-bold(for="shift") #{holder.person_name}'s shift (optional)
+                                    select.form-control#shift
+                                        option(value="") —
+                                        each s in fromShifts
+                                            option(value=s.closing_id selected=(holderShifts.length && s.closing_id === holderShifts[0].closing_id))
+                                                | #{fmtDate(s.closing_date)} · Shift #{s.closing_id}#{s.closing_status !== 'CLOSED' ? ' (draft)' : ''}
+                            .form-group.col-12.col-md-4
+                                label.font-weight-bold(for="hoRemarks") Remarks
+                                input.form-control#hoRemarks(type="text" maxlength="500")
+                        button.btn.btn-success#startHo(type="button") Start handover &amp; count
+
+        h6 Handovers
+        .d-none.d-lg-block
+            table.table.table-sm.table-hover
+                thead.thead-light
+                    tr
+                        th No
+                        th Date
+                        th From
+                        th To
+                        th Status
+                        th.nf-num Products with a difference
+                        th.nf-num Net difference
+                        th
+                tbody
+                    each h in list
+                        tr
+                            td ##{h.handover_no}
+                            td= fmtDate(h.handover_date)
+                            td= h.from_person_name || '(start)'
+                            td= h.to_person_name
+                            td
+                                if h.status === 'CONFIRMED'
+                                    span.badge.badge-success Confirmed
+                                else
+                                    span.badge.badge-warning Draft
+                            td.nf-num= Number(h.diff_count) || '-'
+                            td.nf-num(class=(Number(h.diff_qty) < 0 ? 'nf-neg' : ''))= Number(h.diff_count) ? fmtQty(h.diff_qty) : '-'
+                            td
+                                a.btn.btn-sm.btn-outline-secondary(href="/nf-stock/handover/" + h.handover_id) #{h.status === 'DRAFT' ? 'Open' : 'View / Print'}
+                    else
+                        tr
+                            td.text-center.text-muted(colspan="8") No handovers yet.
+        .d-lg-none
+            each h in list
+                a.card.mb-2.text-dark(href="/nf-stock/handover/" + h.handover_id style="text-decoration:none")
+                    .card-body.py-2.px-3
+                        .d-flex.justify-content-between
+                            strong ##{h.handover_no} · #{h.from_person_name || '(start)'} → #{h.to_person_name}
+                            if h.status === 'CONFIRMED'
+                                span.badge.badge-success Confirmed
+                            else
+                                span.badge.badge-warning Draft
+                        .small.text-muted #{fmtDate(h.handover_date)}#{Number(h.diff_count) ? ' · ' + h.diff_count + ' product(s) differ, net ' + fmtQty(h.diff_qty) : ''}
+            else
+                .alert.alert-info No handovers yet.
+
+    +nfScript()
+    script.
+        (function () {
+            var btn = document.getElementById('startHo');
+            if (!btn) return;
+            btn.addEventListener('click', async function () {
+                var to = document.getElementById('toPerson').value;
+                if (!to) { nf.show('Pick who is taking over the Rack.'); return; }
+                var shift = document.getElementById('shift');
+                btn.disabled = true;
+                var d = await nf.send('POST', '/nf-stock/handover', {
+                    to_person_id: to,
+                    closing_id: shift ? shift.value : '',
+                    remarks: document.getElementById('hoRemarks').value
+                });
+                if (!d.success) { nf.show(d.error); btn.disabled = false; return; }
+                location.href = '/nf-stock/handover/' + d.handover_id;
+            });
+        })();
