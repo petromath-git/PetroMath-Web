@@ -217,6 +217,12 @@ async function seedBunk({ sel, one, run, ins }, LOC, { loginName, hash, end }) {
                VALUES (?, ?, 'TRIAL', NULL, 'IOCL', ?, ?, ?, ?, NOW())`,
     [LOC, `TRIAL BUNK ${num} (TRIAL)`, histStart, personEnd, LOCATION_CREATED_BY, LOCATION_CREATED_BY]);
 
+    // On beta a location can sign in only with an active canary row (Beta Access screen)
+    if (process.env.APP_VERSION === 'canary') {
+        await run(`INSERT INTO m_version_routing (location_code, app_version, effective_start_date, effective_end_date, updated_by)
+                   VALUES (?, 'canary', NOW(), NULL, ?)`, [LOC, SEED_BY]);
+    }
+
     // Managers see Digital Reconciliation only where granted per location
     await run(`INSERT INTO m_menu_access_override (role, location_code, menu_code, allowed, effective_start_date, created_by, updated_by)
                VALUES ('Manager', ?, 'REPORT_DIGITAL_RECON', 1, ?, ?, ?)`, [LOC, histStart, SEED_BY, SEED_BY]);
