@@ -880,7 +880,12 @@ block content
         // so "FROM IOB150" and "FROM IOB 150" produce the same pattern key.
         function extractPatternKey(desc) {
             if (!desc) return '';
-            const cleanDesc = desc.toUpperCase().trim();
+            // Same as normalizeBankDesc in bank-reconciliation-dao.js: keep the biller of a
+            // BillDesk autopay (TNEB00000TND01 → TNEB) and drop the NET@123456 reference,
+            // so a BSNL autopay doesn't auto-select the TNEB autopays as "similar".
+            const cleanDesc = desc.toUpperCase().trim()
+                .replace(/\b([A-Z]{4})0{5}[A-Z0-9]{5}\b/g, '$1')
+                .replace(/\bNET@\d+/g, ' ');
             let normalized = cleanDesc
                 .replace(/^(NEFT|IMPS|UPI|RTGS|IFT)[-\/][A-Z0-9]+[-\/]/gi, '')
                 .replace(/[A-Z0-9]{10,}/gi, '')
@@ -890,6 +895,8 @@ block content
                 .map(w => w.replace(/\d+$/, ''))           // strip trailing digits: IOB150→IOB, GL33061→GL
                 .filter(w => w.length >= 3 && !/^\d+$/.test(w))
                 .slice(0, 4);
+            const generic = ['BDESK', 'AUTOPAY', 'BBPS', 'BILD', 'NET', 'IBC', 'NBC', 'IMPS', 'NEFT', 'RTGS', 'UPI', 'IFT', 'P2A', 'TPSL'];
+            if (words.every(w => generic.includes(w))) return '';   // "BDESK AUTOPAY" alone says nothing about the payee
             return words.join(' ').substring(0, 200);
         }
 
