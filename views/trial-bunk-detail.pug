@@ -1,0 +1,79 @@
+extends layout
+
+block content
+    - var fmt = function (d) { return d ? moment(d).format('DD-MMM-YYYY') : '-'; }
+    - var fmtTime = function (d) { return d ? moment(d).format('hh:mm A') : ''; }
+    - var u = usage
+
+    .container-fluid.mt-3
+        .d-flex.justify-content-between.align-items-center.flex-wrap.mb-2
+            h4.mb-2
+                i.bi.bi-hourglass-split
+                |  #{trial.bunk_name || '(name not filled in yet)'}
+                small.text-muted.ml-2 #{trial.location_code}
+            a.btn.btn-sm.btn-outline-primary.mb-2(href='/trial-bunks')
+                i.bi.bi-list-ul
+                |  All trials
+
+        .card.m-card.mb-3
+            .card-body
+                .row
+                    .col-6.col-md-3.mb-2
+                        .small.text-muted PERSON
+                        div= trial.prospect_name || '-'
+                    .col-6.col-md-3.mb-2
+                        .small.text-muted PHONE
+                        a(href='tel:' + trial.phone)= trial.phone
+                        if trial.lead_id
+                            |  ·
+                            a.ml-1(href='/dealer-leads/admin/' + trial.lead_id) Lead ##{trial.lead_id}
+                    .col-6.col-md-3.mb-2
+                        .small.text-muted PLACE / OIL CO
+                        div #{trial.place || '-'} / #{trial.oil_company || '-'}
+                    .col-6.col-md-3.mb-2
+                        .small.text-muted LOGIN
+                        div= trial.login_name
+                    .col-6.col-md-3.mb-2
+                        .small.text-muted TRIAL
+                        div #{fmt(trial.start_date)} → #{fmt(trial.end_date)}
+                    .col-6.col-md-3.mb-2
+                        .small.text-muted STATUS
+                        span.badge(class='badge-' + st.badge)= st.label
+                        if trial.converted_location_code
+                            |  as #{trial.converted_location_code}
+                        if trial.data_deleted_at
+                            div.small.text-muted data deleted #{fmt(trial.data_deleted_at)}
+                    .col-6.col-md-3.mb-2
+                        .small.text-muted GIVEN BY
+                        div #{trial.created_by} on #{fmt(trial.creation_date)}
+                    .col-6.col-md-3.mb-2
+                        .small.text-muted USAGE
+                        span.badge(class='badge-' + u.level.badge)= u.level.label
+                if trial.notes
+                    .small.text-muted NOTES
+                    div= trial.notes
+
+        .row.mb-3
+            each tile in [['Logins', u.logins], ['Days used', u.days_used], ['Pages opened', u.pages], ['Reports opened', u.reports], ['Shifts closed', u.shifts_closed + (u.shifts_opened > u.shifts_closed ? ' (+' + (u.shifts_opened - u.shifts_closed) + ' open)' : '')], ['Credit bills', u.credit_bills], ['Receipts', u.receipts]]
+                .col-6.col-md.mb-2
+                    .border.rounded.p-2.h-100
+                        .small.text-muted= tile[0]
+                        .h5.mb-0= tile[1]
+
+        h6 Pages opened, day by day
+        if !days.length
+            p.text-muted Nothing opened yet.
+        each d in days
+            .card.m-card.mb-2
+                .card-header.py-2
+                    strong #{fmt(d.day)}
+                    span.text-muted.ml-2 #{d.hits} page visits
+                .card-body.py-2
+                    table.table.table-sm.mb-0
+                        tbody
+                            each p in d.pages
+                                tr
+                                    td= p.page_title && p.page_title !== 'Unknown Page' ? p.page_title : p.route_path
+                                    td.text-muted.small= p.route_path
+                                    td.text-right #{p.hits}×
+                                    td.text-muted.small.text-nowrap #{fmtTime(p.first_at)}#{p.hits > 1 ? ' – ' + fmtTime(p.last_at) : ''}

@@ -263,6 +263,17 @@ html
             a.logout-btn(href='/logout') Logout
 
         .content-wrapper
+          //- Trial bunk (tkt #517): set by utils/trial-gate.js
+          if trialBanner
+            .alert.py-1.px-2.mb-2.text-center(style='background:#ffc107; color:#212529; font-weight:600; border:0;')
+              i.bi.bi-hourglass-split
+              if trialBanner.daysLeft > 0
+                |  TRIAL BUNK · #{trialBanner.daysLeft + 1} days left · ends #{trialBanner.endText}
+              else if trialBanner.daysLeft === 0
+                |  TRIAL BUNK · last day today (#{trialBanner.endText})
+              else
+                |  TRIAL BUNK · ended on #{trialBanner.endText}
+
           if messages.error
             .alert.alert-danger #{messages.error}
 
