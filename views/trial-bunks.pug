@@ -1,0 +1,196 @@
+extends layout
+
+block content
+    style.
+        .tb-table td { vertical-align: middle; }
+        .tb-table .tb-num { text-align: right; }
+        .tb-actions form { display: inline-block; margin: 0 2px 2px 0; }
+        .tb-created pre { white-space: pre-wrap; font-size: .85rem; background: #fff; border: 1px solid #ddd; padding: 8px; border-radius: 4px; }
+        .tb-count { font-size: .95rem; }
+
+    - var fmt = function (d) { return d ? moment(d).format('DD-MMM-YYYY') : '-'; }
+    - var fmtTime = function (d) { return d ? moment(d).format('DD-MMM-YYYY hh:mm A') : '-'; }
+    - var full = activeCount >= settings.maxActive
+
+    .container-fluid.mt-3
+        .d-flex.justify-content-between.align-items-center.flex-wrap.mb-2
+            h4.mb-2
+                i.bi.bi-hourglass-split
+                |  Trial Bunks
+            span.badge.mb-2.tb-count(class=full ? 'badge-danger' : 'badge-primary') #{activeCount} / #{settings.maxActive} running
+
+        //- ── Just created / password reset: shown once ──
+        if created
+            .alert.alert-success.tb-created
+                h6.mb-2
+                    i.bi.bi-check-circle
+                    if created.reset
+                        |  New password for #{created.code}
+                    else
+                        |  Trial #{created.code} is ready (till #{created.end})
+                p.mb-2
+                    | User name
+                    strong.mx-1 #{created.login}
+                    | · Password
+                    strong.mx-1 #{created.password}
+                    | — the password is shown only now. Send it to the prospect.
+                if created.leadId
+                    p.mb-2.small Linked to dealer lead
+                        a.ml-1(href='/dealer-leads/admin/' + created.leadId) ##{created.leadId}
+                        | , and a note was added to it.
+                pre#tbShareText= created.text
+                a.btn.btn-sm.btn-success.mr-2(href='https://wa.me/91' + created.phone + '?text=' + encodeURIComponent(created.text) target='_blank' rel='noopener')
+                    i.bi.bi-whatsapp
+                    |  Send on WhatsApp
+                button.btn.btn-sm.btn-outline-secondary(type='button' onclick='tbCopy()')
+                    i.bi.bi-clipboard
+                    |  Copy text
+
+        //- ── Give a new trial ──
+        .card.m-card.mb-3
+            .card-header
+                strong Give a trial
+            .card-body
+                if full
+                    .alert.alert-warning.py-2.mb-2
+                        | #{settings.maxActive} trials are already running. End one before giving a new trial.
+                form(method='POST' action='/trial-bunks' onsubmit="var b=this.querySelector('button[type=submit]'); b.disabled=true; b.innerText='Setting up...';")
+                    .form-row
+                        .form-group.col-md-3
+                            label.small.text-muted(for='tbPhone') Prospect's mobile number
+                            input.form-control#tbPhone(type='tel' name='phone' required pattern='[0-9 +-]{10,15}' placeholder='10-digit mobile' disabled=full)
+                        .form-group.col-md-2
+                            label.small.text-muted(for='tbDays') Days
+                            select.form-control#tbDays(name='days' disabled=full)
+                                option(value='2' selected) 2 days
+                                option(value='3') 3 days
+                        .form-group.col-md-5
+                            label.small.text-muted(for='tbNotes') Notes (optional)
+                            input.form-control#tbNotes(type='text' name='notes' maxlength='500' placeholder='e.g. met at Erode dealers meet' disabled=full)
+                        .form-group.col-md-2.d-flex.align-items-end
+                            button.btn.btn-primary.btn-block(type='submit' disabled=full)
+                                i.bi.bi-plus-circle
+                                |  Give trial
+                    p.small.text-muted.mb-0
+                        | Makes a sample bunk with pumps, staff, customers and 6 weeks of past shifts, and an Admin login.
+                        | The prospect enters their name and bunk name when they first log in.
+                        | The login stops after the last day; the data is deleted 7 days later. If the phone matches a dealer lead, the trial is linked to it.
+
+        //- ── Filters ──
+        form.form-row.align-items-end.mb-2(method='GET' action='/trial-bunks')
+            .form-group.col-6.col-md-2.mb-2
+                label.small.text-muted Status
+                select.form-control.form-control-sm(name='status')
+                    each o in [['', 'All'], ['RUNNING', 'Running'], ['ENDED', 'Ended'], ['CONVERTED', 'Converted']]
+                        option(value=o[0] selected=filters.status === o[0])= o[1]
+            .form-group.col-6.col-md-2.mb-2
+                label.small.text-muted Given by
+                select.form-control.form-control-sm(name='created_by')
+                    option(value='') Everyone
+                    each g in givers
+                        option(value=g[0] selected=filters.createdBy === g[0])= g[1]
+            .form-group.col-6.col-md-2.mb-2
+                label.small.text-muted Started from
+                input.form-control.form-control-sm(type='date' name='from' value=filters.from)
+            .form-group.col-6.col-md-2.mb-2
+                label.small.text-muted to
+                input.form-control.form-control-sm(type='date' name='to' value=filters.to)
+            .form-group.col-12.col-md-2.mb-2
+                button.btn.btn-sm.btn-outline-primary(type='submit') Show
+                a.btn.btn-sm.btn-link(href='/trial-bunks') Clear
+
+        //- ── Report ──
+        if !trials.length
+            p.text-muted No trials yet.
+        else
+            .table-responsive
+                table.table.table-sm.table-bordered.tb-table.m-stack.m-collapse
+                    thead.thead-light
+                        tr
+                            th Bunk
+                            th Person
+                            th Phone
+                            th Given by
+                            th Trial
+                            th Status
+                            th.tb-num Logins
+                            th Last seen
+                            th.tb-num Shifts closed
+                            th.tb-num Bills
+                            th.tb-num Reports
+                            th Usage
+                            th
+                    tbody
+                        each t in trials
+                            - var u = t.usage
+                            tr
+                                td.m-title(data-label='Bunk')
+                                    if t.bunk_name
+                                        strong= t.bunk_name
+                                    else
+                                        span.text-muted (not filled in yet)
+                                    br
+                                    small.text-muted #{t.location_code}#{t.place ? ' · ' + t.place : ''}#{t.oil_company ? ' · ' + t.oil_company : ''}
+                                td(data-label='Person')= t.prospect_name || '-'
+                                td(data-label='Phone')
+                                    a(href='tel:' + t.phone)= t.phone
+                                    if t.lead_id
+                                        br
+                                        a.small(href='/dealer-leads/admin/' + t.lead_id) Lead ##{t.lead_id}
+                                td(data-label='Given by')= t.given_by_name || t.created_by
+                                td(data-label='Trial')
+                                    | #{fmt(t.start_date)} → #{fmt(t.end_date)}
+                                    if t.extended_count
+                                        br
+                                        small.text-muted extended #{t.extended_count}×
+                                td.m-summary(data-label='Status')
+                                    span.badge(class='badge-' + t.st.badge)= t.st.label
+                                    if t.converted_location_code
+                                        br
+                                        small as #{t.converted_location_code}
+                                    if t.data_deleted_at
+                                        br
+                                        small.text-muted data deleted #{fmt(t.data_deleted_at)}
+                                    else if t.st.code !== 'RUNNING'
+                                        br
+                                        small.text-muted data deleted on #{fmt(t.purgeOn)}
+                                td.tb-num(data-label='Logins')= u.logins
+                                td(data-label='Last seen')= fmtTime(u.last_seen || u.last_login)
+                                td.tb-num(data-label='Shifts closed')
+                                    | #{u.shifts_closed}
+                                    if u.shifts_opened > u.shifts_closed
+                                        small.text-muted  (+#{u.shifts_opened - u.shifts_closed} open)
+                                td.tb-num(data-label='Bills')= u.credit_bills
+                                td.tb-num(data-label='Reports')= u.reports
+                                td(data-label='Usage')
+                                    span.badge(class='badge-' + u.level.badge)= u.level.label
+                                td.tb-actions.m-actions.m-wide
+                                    a.btn.btn-sm.btn-outline-primary.mr-1.mb-1(href='/trial-bunks/' + t.trial_id) View
+                                    if !t.data_deleted_at && t.status !== 'CONVERTED'
+                                        form(method='POST' action='/trial-bunks/' + t.trial_id + '/extend')
+                                            button.btn.btn-sm.btn-outline-success(type='submit') +1 day
+                                    if t.st.code === 'RUNNING'
+                                        form(method='POST' action='/trial-bunks/' + t.trial_id + '/password')
+                                            button.btn.btn-sm.btn-outline-secondary(type='submit' onclick="return confirm('Make a new password for " + t.login_name + "? The old one stops working.')") New password
+                                        form(method='POST' action='/trial-bunks/' + t.trial_id + '/end')
+                                            button.btn.btn-sm.btn-outline-warning(type='submit' onclick="return confirm('End " + t.location_code + " now? The prospect is logged out.')") End now
+                                    if canDelete && t.status !== 'CONVERTED'
+                                        form(method='POST' action='/trial-bunks/' + t.trial_id + '/converted' onsubmit='return tbConverted(this)')
+                                            input(type='hidden' name='converted_location_code')
+                                            button.btn.btn-sm.btn-outline-success(type='submit') Converted
+                                    if canDelete && !t.data_deleted_at
+                                        form(method='POST' action='/trial-bunks/' + t.trial_id + '/delete')
+                                            button.btn.btn-sm.btn-outline-danger(type='submit' onclick="return confirm('Delete all of " + t.location_code + "\\'s data now? The trial ends and this cannot be undone. Its row stays in this report.')") Delete data
+
+    script.
+        function tbCopy() {
+            var el = document.getElementById('tbShareText');
+            if (!el) return;
+            navigator.clipboard.writeText(el.innerText).then(function () { alert('Copied'); });
+        }
+        function tbConverted(form) {
+            var code = prompt('They bought PetroMath. Their bunk code on PetroMath (leave empty if not set up yet):', '');
+            if (code === null) return false;
+            form.converted_location_code.value = code.trim();
+            return true;
+        }

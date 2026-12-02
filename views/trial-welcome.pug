@@ -1,0 +1,32 @@
+extends layout
+
+block content
+    .container.mt-4(style='max-width: 560px;')
+        .card.m-card
+            .card-header
+                strong
+                    i.bi.bi-hand-thumbs-up
+                    |  Welcome to PetroMath
+            .card-body
+                p.mb-3
+                    | This is your own trial bunk till
+                    strong.mx-1 #{endText}
+                    | . It already has sample pumps, staff, customers and past shifts.
+                    | Please tell us about you to start.
+                form(method='POST' action='/trial-welcome')
+                    .form-group
+                        label(for='twName') Your name *
+                        input.form-control#twName(type='text' name='prospect_name' required maxlength='100' value=values.prospect_name autofocus)
+                    .form-group
+                        label(for='twBunk') Your bunk name *
+                        input.form-control#twBunk(type='text' name='bunk_name' required maxlength='140' value=values.bunk_name placeholder='e.g. Sri Murugan Fuels')
+                    .form-group
+                        label(for='twPlace') Place
+                        input.form-control#twPlace(type='text' name='place' maxlength='100' value=values.place)
+                    .form-group
+                        label(for='twOil') Oil company
+                        select.form-control#twOil(name='oil_company')
+                            option(value='') -- Select --
+                            each o in ['IOCL', 'BPCL', 'HPCL', 'OTHER']
+                                option(value=o selected=values.oil_company === o)= o === 'OTHER' ? 'Other' : o
+                    button.btn.btn-primary.btn-block(type='submit') Start
