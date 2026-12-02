@@ -193,30 +193,41 @@ module.exports = {
         }
     },
 
-    // CNG reconciliation (tkt #508). Period = whole months (?from=YYYY-MM&to=YYYY-MM), default the
-    // last three months, so every 15-day cycle is complete.
+    // CNG reconciliation (tkt #508). ?range=this_month|last_month|last_3_months|this_financial_year|
+    // last_financial_year|custom, with ?from=&to= (YYYY-MM-DD) for custom. Default: last 3 months, so
+    // the 15-day cycles before the current one are complete.
     getCngReconciliation: async (req, res, next) => {
         try {
             const locationCode = req.user.location_code;
-            const ym = s => (/^\d{4}-\d{2}$/.test(s || '') ? s : null);
+            const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(new Date(s + 'T00:00:00Z'));
             const now = new Date();
-            const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-            const back2 = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-            let fromMonth = ym(req.query.from) || `${back2.getFullYear()}-${String(back2.getMonth() + 1).padStart(2, '0')}`;
-            let toMonth = ym(req.query.to) || thisMonth;
-            if (fromMonth > toMonth) [fromMonth, toMonth] = [toMonth, fromMonth];
-            // at most 12 months
-            const [fy, fm] = fromMonth.split('-').map(Number);
-            const [ty, tm] = toMonth.split('-').map(Number);
-            if ((ty - fy) * 12 + (tm - fm) > 11) {
-                const f = new Date(ty, tm - 12, 1);
-                fromMonth = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`;
+            const y = now.getFullYear(), m = now.getMonth();
+            const fyStart = m < 3 ? y - 1 : y; // FY starts 1-Apr
+            const today = fmt(now);
+
+            const RANGES = ['this_month', 'last_month', 'last_3_months', 'this_financial_year', 'last_financial_year', 'custom'];
+            let selectedRange = RANGES.includes(req.query.range) ? req.query.range
+                : (isDate(req.query.from) || isDate(req.query.to) ? 'custom' : 'last_3_months');
+            let fromDate, toDate;
+            switch (selectedRange) {
+                case 'this_month':          fromDate = fmt(new Date(y, m, 1));          toDate = today; break;
+                case 'last_month':          fromDate = fmt(new Date(y, m - 1, 1));      toDate = fmt(new Date(y, m, 0)); break;
+                case 'this_financial_year': fromDate = `${fyStart}-04-01`;              toDate = today; break;
+                case 'last_financial_year': fromDate = `${fyStart - 1}-04-01`;          toDate = `${fyStart}-03-31`; break;
+                case 'custom':
+                    fromDate = isDate(req.query.from) ? req.query.from : fmt(new Date(y, m - 2, 1));
+                    toDate = isDate(req.query.to) ? req.query.to : today;
+                    break;
+                default:                    fromDate = fmt(new Date(y, m - 2, 1));      toDate = today;
             }
-            const fromDate = `${fromMonth}-01`;
-            const lastDay = new Date(ty, tm, 0).getDate();
-            let toDate = `${toMonth}-${String(lastDay).padStart(2, '0')}`;
-            const today = `${thisMonth}-${String(now.getDate()).padStart(2, '0')}`;
+            if (fromDate > toDate) [fromDate, toDate] = [toDate, fromDate];
             if (toDate > today) toDate = today;
+            if (fromDate > today) fromDate = today;
+            // at most about a year (a financial year fits)
+            const minFrom = new Date(toDate + 'T00:00:00Z');
+            minFrom.setUTCDate(minFrom.getUTCDate() - 365);
+            if (fromDate < minFrom.toISOString().slice(0, 10)) fromDate = minFrom.toISOString().slice(0, 10);
 
             const recon = await CngReconService.getReconciliation(locationCode, fromDate, toDate);
             if (!recon.product) return res.status(404).send(`${locationCode} has no CNG product, so there is nothing to reconcile.`);
@@ -224,7 +235,7 @@ module.exports = {
                 title: 'CNG Reconciliation',
                 mobileReady: true,
                 user: req.user,
-                fromMonth, toMonth,
+                selectedRange, fromDate, toDate,
                 recon
             });
         } catch (err) {
