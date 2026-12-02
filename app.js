@@ -150,6 +150,8 @@ require('./services/gl-daily-setup-scheduler').start();
 require('./services/oil-invoice-email-scheduler').start();
 // Bank holidays from RBI's list, monthly - see services/bank-holiday-service.js
 require('./services/bank-holiday-service').start();
+// Trial bunks: mark ended trials, delete their data 7 days after the end date, 01:30 IST - see services/trial-bunk-service.js
+require('./services/trial-bunk-service').start();
 
 // Router business
 const HomeController = require("./controllers/home-controller");
@@ -559,13 +561,16 @@ app.use(addUserLocationInfo);
 // TeleCaller sees the Dealer Leads pages only — every other page (most just
 // check login) sends them back there
 // (/preview-as: lets a SuperUser previewing as TeleCaller switch back)
-const TELECALLER_PATHS = ['/dealer-leads', '/logout', '/password/self', '/passkey', '/preview-as'];
+const TELECALLER_PATHS = ['/dealer-leads', '/trial-bunks', '/logout', '/password/self', '/passkey', '/preview-as'];
 app.use((req, res, next) => {
     if (!req.user || req.user.Role !== 'TeleCaller') return next();
     if (TELECALLER_PATHS.some(p => req.path === p || req.path.startsWith(p + '/'))) return next();
     if (req.method === 'GET' && !req.xhr) return res.redirect('/dealer-leads/admin');
     res.status(403).json({ success: false, error: 'Not available for your login.' });
 });
+
+// Trial bunks (tkt #517): "Trial ends ..." strip, and the prospect's first-login form
+app.use(require('./utils/trial-gate').trialGate);
 
 app.use(addDebugLogging);
 // Remote speed test requested for this user from /speedtest/results → res.locals.diagRequestId
@@ -667,6 +672,13 @@ app.use('/gst', gstRoutes);
 app.use('/transaction-upload', transactionUploadRoutes);
 app.use('/dsm-entry', require('./routes/dsm-entry-routes'));
 app.use('/dealer-leads', require('./routes/dealer-lead-routes'));
+app.use('/trial-bunks', require('./routes/trial-bunk-routes'));
+{
+    const trialBunkController = require('./controllers/trial-bunk-controller');
+    const ensureLogin = login.ensureLoggedIn({});
+    app.get('/trial-welcome', ensureLogin, trialBunkController.getWelcome);
+    app.post('/trial-welcome', ensureLogin, trialBunkController.saveWelcome);
+}
 app.use('/day-bill', dayBillRoutes);
 app.use('/platform-billing', platformBillingRoutes);
 app.use('/invoice', require('./routes/platform-invoice-public-routes'));
