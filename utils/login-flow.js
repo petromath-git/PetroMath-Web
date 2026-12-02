@@ -24,6 +24,18 @@ function passwordSig(person) {
 async function buildLoginUser(person) {
     const today_date = dateFormat(new Date(), "yyyy-mm-dd");
     if (!(person.effective_end_date > today_date)) {
+        // Trial bunk login (tkt #517): say the trial is over, and whom to call
+        const TrialBunkService = require("../services/trial-bunk-service");
+        const trial = TrialBunkService.isTrialCode(person.location_code)
+            ? await TrialBunkService.getTrialByCode(person.location_code) : null;
+        if (trial && trial.person_id === person.Person_id) {
+            const { contactPhone } = await TrialBunkService.getSettings();
+            return { failure: {
+                message: `Your PetroMath trial has ended. Call us on ${contactPhone} to continue.`,
+                Person_id: person.Person_id,
+                location_code: person.location_code
+            } };
+        }
         return { failure: {
             message: `${person.User_Name} Your User Account is Disabled`,
             Person_id: person.Person_id,
