@@ -31,8 +31,7 @@ async function buildLoginUser(person) {
         if (trial && trial.person_id === person.Person_id) {
             const { contactPhone } = await TrialBunkService.getSettings();
             return { failure: {
-                message: `Your PetroMath trial ended on ${dateFormat(trial.end_date + 'T00:00:00', "dd-mmm-yyyy")}. ` +
-                    `Call us on ${contactPhone} to continue.`,
+                message: `Your PetroMath trial has ended. Call us on ${contactPhone} to continue.`,
                 Person_id: person.Person_id,
                 location_code: person.location_code
             } };
