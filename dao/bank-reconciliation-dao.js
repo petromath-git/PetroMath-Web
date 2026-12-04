@@ -2,6 +2,7 @@ const db = require("../db/db-connection");
 const Sequelize = db.Sequelize;
 const { debugLog } = require('../utils/debug-logger');
 const DigitalReconMatchDao = require('./digital-recon-match-dao');
+const CustomerBankRefundDao = require('./customer-bank-refund-dao');
 
 // Ledger suggestion helpers (shared by getSuggestedLedger and learnFromSuggestion;
 // views/bank-statement.pug extractPatternKey mirrors them for "similar rows").
@@ -321,6 +322,8 @@ getBanksForReconciliation: async (locationCode) => {
                     transaction: t
                 }
             );
+            // Remove the customer refund entry made from this line, if any (#515)
+            await CustomerBankRefundDao.sync(txnId, t);
 
             await t.commit();
             return { success: true };

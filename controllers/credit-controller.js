@@ -40,6 +40,7 @@ findCreditCustomersOnly: async (locationCode) => {
                 mcl.phoneno,
                 mcl.gst,
                 mcl.remittance_bank_id,
+                mcl.deposit_of_creditlist_id,
                 mcl.Opening_Balance,
                 mb.account_nickname as bank_name,
                 mb.bank_name as full_bank_name
@@ -73,6 +74,7 @@ findCreditCustomersOnly: async (locationCode) => {
                         phoneno: credit.phoneno,
                         gst: credit.gst,
                         remittance_bank_id: credit.remittance_bank_id,
+                        deposit_of_creditlist_id: credit.deposit_of_creditlist_id,
                         bank_name: credit.bank_name || credit.full_bank_name,
                         Opening_Balance: credit.Opening_Balance,
                         username: person ? person.User_Name : 'No Login Account',
@@ -89,6 +91,7 @@ findCreditCustomersOnly: async (locationCode) => {
                         phoneno: credit.phoneno,
                         gst: credit.gst,
                         remittance_bank_id: credit.remittance_bank_id,
+                        deposit_of_creditlist_id: credit.deposit_of_creditlist_id,
                         bank_name: credit.bank_name || credit.full_bank_name,
                         Opening_Balance: credit.Opening_Balance,
                         username: 'Error Loading',

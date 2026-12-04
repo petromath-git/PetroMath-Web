@@ -1,6 +1,7 @@
 const db = require("../db/db-connection");
 const { QueryTypes } = require('sequelize');
 const DigitalReconMatchDao = require('./digital-recon-match-dao');
+const CustomerBankRefundDao = require('./customer-bank-refund-dao');
 
 module.exports = {
     // Get regular bank accounts for a location (NOT oil company banks)
@@ -284,6 +285,9 @@ saveTransaction: async (transactionData) => {
             );
         }
 
+        // 3️⃣ Debit tagged to a customer → refund entry on their ledger (#515)
+        await CustomerBankRefundDao.sync(insertedId, t, transactionData.created_by);
+
         await t.commit();
         return result;
 
@@ -343,6 +347,7 @@ saveTransaction: async (transactionData) => {
                 `DELETE FROM t_bank_transaction WHERE t_bank_id = :tBankId`,
                 { replacements: { tBankId }, type: QueryTypes.DELETE, transaction: t }
             );
+            await CustomerBankRefundDao.sync(tBankId, t); // line gone → removes its refund entries
 
             await t.commit();
         } catch (error) {
@@ -441,6 +446,7 @@ saveTransaction: async (transactionData) => {
                     }
                 );
             }
+            await CustomerBankRefundDao.sync(t_bank_id, t, created_by);
 
             await t.commit();
         } catch (error) {
@@ -496,6 +502,7 @@ saveTransaction: async (transactionData) => {
                         }
                     );
                 }
+                await CustomerBankRefundDao.sync(upd.t_bank_id, t, upd.created_by);
             }
 
             await t.commit();
@@ -747,6 +754,7 @@ saveTransaction: async (transactionData) => {
                     { replacements: { tBankId }, type: QueryTypes.UPDATE, transaction: t }
                 );
             }
+            await CustomerBankRefundDao.sync(tBankId, t, createdBy);
 
             await t.commit();
         } catch (error) {
@@ -790,6 +798,7 @@ saveTransaction: async (transactionData) => {
                  WHERE t_bank_id = :tBankId`,
                 { replacements: { tBankId }, type: QueryTypes.UPDATE, transaction: t }
             );
+            await CustomerBankRefundDao.sync(tBankId, t);
 
             await t.commit();
         } catch (error) {
