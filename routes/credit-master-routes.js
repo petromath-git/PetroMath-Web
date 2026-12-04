@@ -12,6 +12,8 @@ const lookupDao = require('../dao/lookup-dao');
 const rolePermissionsDao = require('../dao/role-permissions-dao');
 const BankDao = require('../dao/bank-dao');
 const openingBalanceDao = require('../dao/customer-opening-balance-dao');
+const customerDepositDao = require('../dao/customer-deposit-dao');
+const moment = require('moment');
 
 // A non-negative rupee amount from a form field ('' = 0); NaN if invalid
 function parseRupees(value) {
@@ -212,7 +214,17 @@ router.put('/api/:id', [isLoginEnsured, security.hasPermission('EDIT_CUSTOMER_MA
             updated_by: req.user.Person_id,
             updation_date: new Date()
         };
-        
+
+        // Security deposit link (#515): only posted where the bunk takes deposits
+        if (req.body.deposit_of_creditlist_id !== undefined && await openingAdvanceAllowed(locationCode)) {
+            const own = await findOwnCustomer(creditlistId, locationCode);
+            if (!own) return res.status(404).json({ success: false, error: 'Customer not found' });
+            const depositOf = req.body.deposit_of_creditlist_id ? Number(req.body.deposit_of_creditlist_id) : null;
+            const linkError = await customerDepositDao.validateLink(creditlistId, depositOf, locationCode);
+            if (linkError) return res.status(400).json({ success: false, error: linkError });
+            updateData.deposit_of_creditlist_id = depositOf;
+        }
+
         const result = await CreditDao.update(creditlistId, updateData);
         
         if (result && result[0] === 1) {
@@ -601,6 +613,71 @@ router.put('/api/:id/opening-balance', [isLoginEnsured, security.hasPermission('
         // DB go-live trigger messages are written for users
         const msg = error.parent && error.parent.sqlState === '45000' ? error.parent.sqlMessage : 'Failed to save opening balance';
         res.status(500).json({ success: false, error: msg });
+    }
+});
+
+// ===== SECURITY DEPOSIT (#515) =====
+// A deposit ledger's held amount, its customer's balance and past settlements
+router.get('/api/:id/deposit', [isLoginEnsured, security.hasPermission('VIEW_CUSTOMER_MASTER')], async function (req, res) {
+    try {
+        const info = await customerDepositDao.getSettleInfo(req.params.id, req.user.location_code);
+        if (!info) return res.status(404).json({ success: false, error: 'Not a security deposit ledger' });
+        res.json({ success: true, ...info, canSettle: openingBalanceDao.EDIT_ROLES.includes(req.user.Role) });
+    } catch (error) {
+        console.error('Error loading deposit:', error);
+        res.status(500).json({ success: false, error: 'Failed to load the deposit' });
+    }
+});
+
+// Apply part or all of the deposit to the customer's dues (Admin / PowerUser / SuperUser)
+router.post('/api/:id/deposit/settle', [isLoginEnsured, security.hasPermission('EDIT_CUSTOMER_MASTER')], async function (req, res) {
+    try {
+        if (!openingBalanceDao.EDIT_ROLES.includes(req.user.Role)) {
+            return res.status(403).json({ success: false, error: 'Only Admin, PowerUser or SuperUser can settle a deposit.' });
+        }
+        const amount = parseRupees(req.body.amount);
+        if (Number.isNaN(amount) || amount <= 0) {
+            return res.status(400).json({ success: false, error: 'Enter the amount to apply as a positive number with at most 2 decimals.' });
+        }
+        const date = String(req.body.date || '').slice(0, 10);
+        if (!moment(date, 'YYYY-MM-DD', true).isValid()) return res.status(400).json({ success: false, error: 'Please pick a valid date.' });
+        if (date > moment().format('YYYY-MM-DD')) return res.status(400).json({ success: false, error: 'The date cannot be in the future.' });
+
+        await customerDepositDao.settle({
+            depositLedgerId: req.params.id,
+            locationCode: req.user.location_code,
+            date,
+            amount,
+            note: req.body.note,
+            userName: req.user.User_Name
+        });
+        res.json({ success: true, message: 'Deposit applied to the customer\'s balance' });
+    } catch (error) {
+        console.error('Error settling deposit:', error);
+        // userFacing = our own check; 45000 = a DB trigger message written for users
+        const msg = error.userFacing ? error.message
+            : error.parent && error.parent.sqlState === '45000' ? error.parent.sqlMessage : 'Failed to settle the deposit';
+        res.status(error.userFacing ? 400 : 500).json({ success: false, error: msg });
+    }
+});
+
+// Undo a settlement (removes both entries)
+router.delete('/api/:id/deposit/settle/:settlementId', [isLoginEnsured, security.hasPermission('EDIT_CUSTOMER_MASTER')], async function (req, res) {
+    try {
+        if (!openingBalanceDao.EDIT_ROLES.includes(req.user.Role)) {
+            return res.status(403).json({ success: false, error: 'Only Admin, PowerUser or SuperUser can undo a settlement.' });
+        }
+        const error = await customerDepositDao.undo({
+            settlementId: Number(req.params.settlementId),
+            depositLedgerId: req.params.id,
+            locationCode: req.user.location_code,
+            userName: req.user.User_Name
+        });
+        if (error) return res.status(400).json({ success: false, error });
+        res.json({ success: true, message: 'Settlement undone' });
+    } catch (error) {
+        console.error('Error undoing deposit settlement:', error);
+        res.status(500).json({ success: false, error: 'Failed to undo the settlement' });
     }
 });
 

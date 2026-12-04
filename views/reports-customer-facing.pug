@@ -1,4 +1,5 @@
 extends layout-customer
+include mixins/deposit-summary
 
 block content
     form(method='POST' action='/reports-indiv-customer')
@@ -183,6 +184,9 @@ block content
                         span.font-weight-bold Closing Balance
                         span.font-weight-bold(class=closingbalance >= 0 ? 'text-danger' : 'text-success')
                             = fmt(Math.abs(closingbalance)) + (closingbalance >= 0 ? ' Dr' : ' Cr')
+
+            if cidparam != -1
+                +depositSummary(depositInfo, closingbalance, formattedToDate)
 
             div.text-right.small.text-muted.mt-2 E &amp; OE
             div.text-center.small.text-muted Any discrepancies in this report should be reported to the management within 2 days.

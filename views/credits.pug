@@ -32,6 +32,8 @@ block content
         const obDate = d => { if (!d) return ''; const p = String(d).slice(0, 10).split('-'); return p[2] + '-' + MON[Number(p[1]) - 1] + '-' + p[0]; };
         const obAmt = a => (Number(a) < 0 ? 'Advance ' : '') + '₹' + Math.abs(Number(a || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const obStatus = openingStatus || {};
+        const customerNames = {};
+        (credits || []).forEach(c => { customerNames[c.creditlist_id] = (c.Company_Name || '').trim(); });
 
     // Customers content
     .customers-container
@@ -74,7 +76,14 @@ block content
                         each val, index in credits
                             tr(data-customer-id=val.creditlist_id)
                                 td.m-hide= index + 1
-                                td.m-title= val.Company_Name
+                                td.m-title
+                                    | #{val.Company_Name}
+                                    if val.deposit_of_creditlist_id
+                                        span.d-block
+                                            span.badge.badge-info.font-weight-normal(title="Security deposit ledger: kept out of the customer's running balance")
+                                                i.bi.bi-safe.mr-1
+                                                | Deposit of #{customerNames[val.deposit_of_creditlist_id] || 'a disabled customer'}
+                                            button.btn.btn-sm.btn-outline-info.py-0.px-2.ml-1.deposit-btn(type="button" data-customer-id=val.creditlist_id title="Deposit held / settle against dues") Settle
                                 if customerTypes && customerTypes.length > 1
                                     td(data-label="Type")= val.type || '-'
                                 td(data-label="Short Name")= val.short_name || '-'
@@ -339,9 +348,60 @@ block content
                                     if banks
                                         each bank in banks
                                             option(value=bank.bank_id)= bank.account_nickname || bank.bank_name
+                            if allowOpeningAdvance
+                                .col-md-12.mb-3
+                                    label.form-label(for="edit_deposit_of") Security deposit of
+                                    select.form-control(name="deposit_of_creditlist_id", id="edit_deposit_of")
+                                        option(value="") Not a deposit ledger
+                                        each c in credits
+                                            if !c.deposit_of_creditlist_id
+                                                option(value=c.creditlist_id)= c.Company_Name
+                                    small.form-text.text-muted Pick a customer only if this ledger holds that customer's security deposit. The deposit then stays out of the customer's running balance and shows separately on their statement.
                 .modal-footer
                     button.btn.btn-secondary(type="button", data-dismiss="modal") Cancel
                     button.btn.btn-primary(type="submit", form="editCustomerForm") Update Customer
+
+    // Security Deposit Modal (#515)
+    .modal.fade#depositModal(tabindex="-1", role="dialog")
+        .modal-dialog(role="document")
+            .modal-content
+                .modal-header
+                    h5.modal-title
+                        | Security Deposit
+                        small.d-block.text-muted#depName
+                    button.close(type="button", data-dismiss="modal", aria-label="Close")
+                        span(aria-hidden="true") &times;
+                .modal-body
+                    div#depLoading.text-center.text-muted.py-3 Loading...
+                    div#depBody(style="display:none")
+                        table.table.table-sm.mb-3
+                            tbody
+                                tr
+                                    td Deposit held today
+                                    td.text-right.font-weight-bold#depHeld
+                                tr
+                                    td#depCustomerLabel Customer balance today
+                                    td.text-right.font-weight-bold#depCustomerBal
+                        p.small.text-muted.mb-2
+                            | When the account is closed, apply the deposit to the customer's dues here.
+                            | Return the rest through the bank and tag that payment to the deposit ledger.
+                        form#depositSettleForm
+                            input(type="hidden", id="depLedgerId")
+                            .form-row
+                                .col-12.col-sm-6.form-group
+                                    label.mb-1(for="depDate") Date *
+                                    input.form-control#depDate(type="date", name="date", required)
+                                .col-12.col-sm-6.form-group
+                                    label.mb-1(for="depAmount") Amount to apply (₹) *
+                                    input.form-control#depAmount(type="number", name="amount", min="0.01", step="0.01", inputmode="decimal", required)
+                            .form-group
+                                label.mb-1(for="depNote") Note
+                                input.form-control#depNote(type="text", name="note", maxlength="300", placeholder="Optional, e.g. account closed")
+                        div#depFeedback
+                        div#depHistory
+                .modal-footer
+                    button.btn.btn-secondary(type="button", data-dismiss="modal") Close
+                    button.btn.btn-primary#depSaveBtn(type="submit", form="depositSettleForm") Apply to dues
 
     // Custom CSS
     style.
@@ -442,6 +502,17 @@ block content
                     document.getElementById('edit_address').value = customer.address || '';
                     document.getElementById('edit_gst').value = customer.gst || '';
                     document.getElementById('edit_remittance_bank_id').value = customer.remittance_bank_id || '';
+                    const depositOf = document.getElementById('edit_deposit_of');
+                    if (depositOf) {
+                        // A customer can't hold its own deposit
+                        Array.from(depositOf.options).forEach(o => { o.hidden = o.value == customer.creditlist_id; });
+                        const linked = customer.deposit_of_creditlist_id ? String(customer.deposit_of_creditlist_id) : '';
+                        // Owner disabled after the account closed: keep the link instead of clearing it on save
+                        if (linked && !Array.from(depositOf.options).some(o => o.value === linked)) {
+                            depositOf.add(new Option('(disabled customer)', linked));
+                        }
+                        depositOf.value = linked;
+                    }
                 }
             });
         });
@@ -790,6 +861,122 @@ block content
                 })
                 .catch(() => {
                     feedback.innerHTML = '<div class="alert alert-danger py-1 px-2 small mb-0">Network error. Try again.</div>';
+                    saveBtn.disabled = false;
+                });
+        });
+
+        // ── Security deposit (#515) ─────────────────────────────────────
+        function depAmt(a) {
+            return '₹' + Number(a || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        // Customer balance in words: owes us / we hold their money
+        function depBal(b) {
+            const n = Number(b || 0);
+            if (Math.abs(n) < 0.005) return '₹0.00';
+            return n > 0 ? depAmt(n) + ' due' : 'Advance ' + depAmt(-n);
+        }
+
+        document.querySelectorAll('.deposit-btn').forEach(btn => {
+            btn.addEventListener('click', function() { openDeposit(this.getAttribute('data-customer-id')); });
+        });
+
+        function openDeposit(ledgerId) {
+            document.getElementById('depLedgerId').value = ledgerId;
+            document.getElementById('depName').textContent = '';
+            document.getElementById('depLoading').style.display = '';
+            document.getElementById('depLoading').textContent = 'Loading...';
+            document.getElementById('depBody').style.display = 'none';
+            document.getElementById('depFeedback').innerHTML = '';
+            document.getElementById('depSaveBtn').style.display = 'none';
+            document.getElementById('depSaveBtn').disabled = false;
+            $('#depositModal').modal('show');
+
+            fetch(`/credit-master/api/${ledgerId}/deposit`)
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) throw new Error(data.error || 'Could not load');
+                    renderDeposit(data);
+                })
+                .catch(err => { document.getElementById('depLoading').textContent = err.message || 'Could not load the deposit.'; });
+        }
+
+        function renderDeposit(data) {
+            const held = Number(data.deposit.held || 0);
+            const due = Number(data.customer.balance || 0);
+            document.getElementById('depName').textContent = data.deposit.name;
+            document.getElementById('depHeld').textContent = held < 0 ? depAmt(held) + ' (over-refunded)' : depAmt(held);
+            document.getElementById('depCustomerLabel').textContent = data.customer.name + ' balance today';
+            document.getElementById('depCustomerBal').textContent = depBal(due);
+            document.getElementById('depLoading').style.display = 'none';
+            document.getElementById('depBody').style.display = '';
+
+            const form = document.getElementById('depositSettleForm');
+            const canSettle = data.canSettle && held > 0.005;
+            form.style.display = canSettle ? '' : 'none';
+            document.getElementById('depSaveBtn').style.display = canSettle ? '' : 'none';
+            document.getElementById('depDate').max = data.today;
+            document.getElementById('depDate').value = data.today;
+            // Default: apply what's due, up to the deposit held
+            const suggest = Math.max(0, Math.min(held, due));
+            document.getElementById('depAmount').max = held.toFixed(2);
+            document.getElementById('depAmount').value = suggest > 0 ? suggest.toFixed(2) : '';
+            document.getElementById('depNote').value = '';
+            if (!data.canSettle) {
+                document.getElementById('depFeedback').innerHTML = '<div class="alert alert-secondary small py-1 px-2">Only Admin, PowerUser or SuperUser can settle a deposit.</div>';
+            } else if (held <= 0.005) {
+                document.getElementById('depFeedback').innerHTML = '<div class="alert alert-light border small py-1 px-2">No deposit is held now.</div>';
+            }
+
+            let hist = '';
+            if (data.settlements.length) {
+                hist = '<h6 class="mt-3 mb-2 small font-weight-bold text-muted">APPLIED TO DUES</h6><ul class="list-unstyled small mb-0">';
+                data.settlements.forEach(s => {
+                    hist += `<li class="mb-2"><strong>${depAmt(s.amount)}</strong> on ${obFmtDate(s.settle_date)}`
+                        + `<br><span class="text-muted">by ${obEsc(s.created_by)} on ${obFmtDate(s.created_on)}</span>`
+                        + (data.canSettle ? ` <button type="button" class="btn btn-link btn-sm p-0 ml-2 text-danger dep-undo" data-id="${s.settlement_id}">Undo</button>` : '')
+                        + '</li>';
+                });
+                hist += '</ul>';
+            }
+            document.getElementById('depHistory').innerHTML = hist;
+            document.querySelectorAll('#depHistory .dep-undo').forEach(b => b.addEventListener('click', () => undoSettlement(b.getAttribute('data-id'))));
+        }
+
+        function undoSettlement(settlementId) {
+            if (!confirm('Undo this settlement? Both entries (deposit ledger and customer) will be removed.')) return;
+            const ledgerId = document.getElementById('depLedgerId').value;
+            fetch(`/credit-master/api/${ledgerId}/deposit/settle/${settlementId}`, { method: 'DELETE' })
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) throw new Error(data.error || 'Could not undo');
+                    openDeposit(ledgerId);
+                })
+                .catch(err => { document.getElementById('depFeedback').innerHTML = `<div class="alert alert-danger py-1 px-2 small mb-0">${obEsc(err.message)}</div>`; });
+        }
+
+        document.getElementById('depositSettleForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const ledgerId = document.getElementById('depLedgerId').value;
+            const saveBtn = document.getElementById('depSaveBtn');
+            const feedback = document.getElementById('depFeedback');
+            const body = Object.fromEntries(new FormData(this));
+            if (!confirm(`Apply ${depAmt(body.amount)} of the deposit to the customer's dues?`)) return;
+            saveBtn.disabled = true;
+            feedback.innerHTML = '';
+
+            fetch(`/credit-master/api/${ledgerId}/deposit/settle`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) throw new Error(data.error || 'Could not settle');
+                    openDeposit(ledgerId);
+                    showMessage(data.message, 'success');
+                })
+                .catch(err => {
+                    feedback.innerHTML = `<div class="alert alert-danger py-1 px-2 small mb-0">${obEsc(err.message)}</div>`;
                     saveBtn.disabled = false;
                 });
         });

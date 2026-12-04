@@ -4,6 +4,7 @@ var ReportDao = require("../dao/report-dao");
 const config = require("../config/app-config").APP_CONFIGS;
 const appCache = require("../utils/app-cache");
 var CreditDao = require("../dao/credits-dao");
+const customerDepositDao = require("../dao/customer-deposit-dao");
 const moment = require('moment');
 const locationConfig = require('../utils/location-config');
 
@@ -139,6 +140,14 @@ module.exports = {
 
 
               const data1 = await ReportDao.getCreditStmt(locationCode, fromDate,toDate,cid);
+
+              // Security deposit held for this customer, shown outside the running balance (#515)
+              let depositInfo = null;
+              try {
+                depositInfo = await customerDepositDao.getStatementInfo(cid, toDate);
+              } catch (depErr) {
+                console.error('getCreditReport: deposit info failed:', depErr.message);
+              }
 
               const customerAddress = data1.length > 0 ? (data1[0].address || null) : null;
               const customerGstin   = data1.length > 0 ? (data1[0].gstin   || null) : null;
@@ -296,6 +305,7 @@ module.exports = {
                         enableCreditExcelDownload: (await locationConfig.getLocationConfigValue(locationCode, 'ENABLE_CREDIT_REPORT_EXCEL_DOWNLOAD', 'N')) === 'Y',
                         customerAddress: showCustomerInfo === 'Y' ? customerAddress : null,
                         customerGstin: showCustomerInfo === 'Y' ? customerGstin : null,
+                        depositInfo: depositInfo,
                       }
 
                     if(caller=='notpdf') {

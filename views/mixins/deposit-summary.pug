@@ -1,0 +1,32 @@
+//- Security deposit block on a customer's statement (#515).
+//- info: depositInfo from customer-deposit-dao.getStatementInfo (or null)
+//- closing: the statement's closing balance (positive = customer owes us)
+//- asOn: the statement's end date as shown on the page
+mixin depositSummary(info, closing, asOn)
+    -
+        const depFmt = n => '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(Number(n || 0)));
+        const depBal = n => Math.abs(Number(n)) < 0.005 ? '₹0.00' : (Number(n) > 0 ? depFmt(n) + ' due' : depFmt(n) + ' advance');
+    if info && info.kind === 'CUSTOMER' && Math.abs(Number(info.held)) >= 0.005
+        - const net = Math.round((Number(closing || 0) - Number(info.held)) * 100) / 100
+        .deposit-summary.mb-3.mt-2(style="border: 1px solid #bee5eb; background: #f1fafc; border-radius: 8px; padding: 12px 16px; page-break-inside: avoid;")
+            div.text-center.mb-2
+                strong Security Deposit
+                span.text-muted.small= asOn ? `  (as on ${asOn})` : ''
+            table.table.table-sm.table-borderless.mb-1(style="max-width: 520px; margin: 0 auto;")
+                tbody
+                    tr
+                        td Closing balance
+                        td.text-right.font-weight-bold= depBal(closing)
+                    tr
+                        td
+                            | Security deposit held
+                            if info.ledgers.length > 1
+                                span.d-block.small.text-muted= info.ledgers.map(l => l.name + ': ' + depFmt(l.held)).join(', ')
+                        td.text-right.font-weight-bold= depFmt(info.held)
+                    tr(style="border-top: 1px solid #bee5eb;")
+                        td.font-weight-bold= net >= 0 ? 'Balance after adjusting the deposit' : 'Deposit to be returned after adjusting the balance'
+                        td.text-right.font-weight-bold= depFmt(net)
+            p.small.text-muted.text-center.mb-0 The deposit is held separately and is not part of the running balance above. It is adjusted against the balance when the account is closed.
+    else if info && info.kind === 'DEPOSIT_LEDGER'
+        .alert.alert-info.small.mb-3.mt-2(style="page-break-inside: avoid;")
+            | This is the security deposit ledger of #[strong #{info.customerName}]. It is kept separate and does not change that customer's running balance.
