@@ -1,6 +1,7 @@
 extends layout
 include mixins/report-filters-mobile
 include mixins/report-cards-mobile
+include mixins/deposit-summary
 
 block content
     form.report-filters(method='POST' action='/reports')
@@ -189,8 +190,11 @@ block content
                                         if showBalance
                                             td &nbsp;
 
+                        if(cidparam != -1)
+                            +depositSummary(depositInfo, closingbalance, formattedToDate)
+
                         div.col-12
-                        
+
                             // Vehicle Breakup Addendum
                             - var saleRows = creditstmt.filter(val => val.Debit !== null)
                             - var hasVehicleData = saleRows.some(function(val) { return val['Vehicle Number'] && val['Vehicle Number'] !== '' })

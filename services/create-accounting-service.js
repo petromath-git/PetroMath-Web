@@ -586,6 +586,8 @@ async function generateMissingEvents(locationCode, fromDate, toDate, createdBy, 
         WHERE adj.location_code = :locationCode
           AND adj.status = 'ACTIVE'
           AND adj.adjustment_date BETWEEN :fromDate AND :toDate
+          -- refunds made from a bank line post via BANK_TXN already (#515)
+          AND NOT (adj.source_table <=> 'BANK_TXN')
           AND NOT EXISTS (
               SELECT 1 FROM gl_accounting_events e
               WHERE e.source_type = 'ADJUSTMENT' AND e.source_id = adj.adjustment_id
@@ -1650,7 +1652,7 @@ async function processAdjustmentEvent(event, processedBy) {
 
     const rows = await query(`
         SELECT adjustment_id, description, external_id, external_source, ledger_name,
-               debit_amount, credit_amount, adjustment_type, status, reference_no
+               debit_amount, credit_amount, adjustment_type, status, reference_no, source_table
         FROM t_adjustments
         WHERE adjustment_id = :adjustmentId
     `, { replacements: { adjustmentId }, type: QueryTypes.SELECT });
@@ -1658,7 +1660,8 @@ async function processAdjustmentEvent(event, processedBy) {
     if (!rows.length) throw new Error(`Adjustment not found: adjustment_id=${adjustmentId}`);
     const row = rows[0];
 
-    if (row.status !== 'ACTIVE') {
+    // Bank refund to a customer: the BANK_TXN voucher already posts it (#515)
+    if (row.status !== 'ACTIVE' || row.source_table === 'BANK_TXN') {
         await markEventProcessed(event.event_id, null, processedBy);
         return { voucherCount: 0 };
     }
