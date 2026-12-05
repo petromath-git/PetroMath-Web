@@ -1,0 +1,321 @@
+extends ../layout
+include ../mixins/card-toggle-mobile
+
+//- SOA Charges (tkt #523): the charges the oil company debits to the bunk's account (SOA) in a
+//- period, by ledger; and the per-load LFR check against Tank Receipts.
+
+block content
+    style.
+        .sc-tabs .nav-link { font-weight: 600; }
+        .stat-tile { border: 1px solid #dee2e6; border-radius: 0.5rem; padding: 8px 12px; background: #fff; height: 100%; }
+        .stat-tile .lbl { font-size: 11px; color: #6c757d; text-transform: uppercase; }
+        .stat-tile .val { font-size: 16px; font-weight: 700; }
+        .num { text-align: right; white-space: nowrap; }
+        .charge-tile { cursor: pointer; user-select: none; }
+        .charge-tile:hover { border-color: #adb5bd; }
+        .charge-tile.active { border-color: #007bff; box-shadow: 0 0 0 2px rgba(0, 123, 255, .25); background: #f0f7ff; }
+        .charge-tile.dim { opacity: .55; }
+        @media screen and (max-width: 767px) {
+            body.mobile-ready table.m-stack td.m-title .m-only { display: inline; }
+        }
+        @media (max-width: 575px) {
+            .stat-tile .val { font-size: 13px; }
+            .sc-hide-sm { display: none; }
+        }
+
+    .container-fluid.py-3
+        .mb-2
+            h4.mb-0.text-primary SOA Charges
+            if accounts.length
+                small.text-muted
+                    | Charges #{oilCompany} debits to #{user.location_code}'s account (SOA)
+                    each a in accounts
+                        if a.account_number && a.account_number !== a.bank_name
+                            |  · #{a.bank_name} #{a.account_number}
+
+        if noAccount
+            .alert.alert-info
+                | #{user.location_code} has no oil company account (Setup &gt; Oil Company Accounts), so there is no SOA to read the charges from.
+        else
+            ul.nav.nav-tabs.sc-tabs.mb-3
+                each t in tabs
+                    li.nav-item
+                        a.nav-link(class=(tab === t[0] ? 'active' : '') href=`/soa-charges?tab=${t[0]}&from=${fromDate}&to=${toDate}`)= t[1]
+
+            form.d-flex.flex-wrap.align-items-end.mb-2#periodForm(method="get" action="/soa-charges")
+                input(type="hidden" name="tab" value=tab)
+                .mr-2.mb-2
+                    label.small.mb-1 Period
+                    select.form-control.form-control-sm#periodPreset
+                        option(value="custom") Custom dates
+                        option(value="this_month") This Month
+                        option(value="last_month") Last Month
+                        option(value="this_fy") This FY
+                        option(value="last_fy") Last FY
+                .mr-2.mb-2
+                    label.small.mb-1 From
+                    input.form-control.form-control-sm#periodFrom(type="date" name="from" value=fromDate)
+                .mr-2.mb-2
+                    label.small.mb-1 To
+                    input.form-control.form-control-sm#periodTo(type="date" name="to" value=toDate)
+                .mr-2.mb-2
+                    button.btn.btn-sm.btn-secondary(type="submit") Show
+                .mb-2
+                    button.btn.btn-sm.btn-outline-success#csvBtn(type="button" title="Download the rows shown as a CSV file (opens in Excel)")
+                        i.bi.bi-download.mr-1
+                        | Download
+
+            //- ───────────────────────── Charges ─────────────────────────
+            if tab === 'charges'
+                p.small.text-muted.mb-2
+                    | Debits on the SOA between #{fmtDate(fromDate)} and #{fmtDate(toDate)} other than product purchases and TDS, totalled by the ledger each line is tagged with. Click a ledger to see only its lines.
+
+                if charges.summary.length
+                    .row.no-gutters.mb-1
+                        .col-6.col-md-2.p-1
+                            .stat-tile
+                                .lbl Total charges
+                                .val ₹#{fmtAmt(charges.total)}
+                                .small.text-muted #{charges.rows.length} debit(s)
+                        each s in charges.summary
+                            .col-6.col-md-2.p-1
+                                .stat-tile.charge-tile(data-charge=s.key role="button" tabindex="0" title="Show only " + s.ledger_name)
+                                    .lbl= s.ledger_name
+                                    .val ₹#{fmtAmt(s.amount)}
+                                    .small.text-muted #{s.count} debit(s)
+                    .small.mb-2.d-none#chargeFilterNote
+                        | Showing only
+                        strong#chargeFilterName.mx-1
+                        | ·
+                        a(href="#" id="chargeFilterClear") Show all
+
+                if charges.untagged.count
+                    .alert.alert-warning.small.py-1
+                        | #{charges.untagged.count} debit(s) of ₹#{fmtAmt(charges.untagged.amount)} in this period have no ledger, so they are left out. Tag them in the SOA to include them.
+
+                if !charges.rows.length
+                    .text-muted.small No charge debits on the SOA between #{fmtDate(fromDate)} and #{fmtDate(toDate)}.
+                else
+                    table.table.table-sm.table-hover.m-stack.m-collapse#reportTable
+                        thead.thead-light
+                            tr
+                                th Date
+                                th Ledger
+                                th.sc-hide-sm Narration
+                                th.num Amount
+                        tbody
+                            each r in charges.rows
+                                tr(data-charge=r.key)
+                                    td.m-title.text-nowrap
+                                        = fmtDate(r.trans_date)
+                                        span.m-only  · #{r.ledger_name}
+                                    td.m-hide= r.ledger_name
+                                    td.sc-hide-sm.small(data-label="Narration")
+                                        = r.remarks
+                                        if r.user_remark
+                                            span.text-muted  · #{r.user_remark}
+                                    td.num.m-summary(data-label="Amount")= fmtAmt(r.debit_amount)
+                        tfoot
+                            tr.font-weight-bold.m-static
+                                td(colspan="2") Total
+                                td.sc-hide-sm
+                                td.num#chargeTotal(data-total=charges.total)= fmtAmt(charges.total)
+                    p.small.text-muted
+                        | A debit counts as a charge by its ledger: lines tagged to a purchase ledger (fuel, CNG, lube invoices) or to TDS are left out. A charge tagged to the wrong ledger shows under that ledger — fix the tag in the SOA.
+
+            //- ───────────────────────── LFR check ─────────────────────────
+            if tab === 'lfr'
+                if lfr.noSupplier
+                    .alert.alert-info
+                        | The oil company account has no supplier set (Setup &gt; Oil Company Accounts), so its fuel invoices in Tank Receipts cannot be found.
+                else
+                    p.small.text-muted.mb-2
+                        | #{oilCompany} debits the license fee (LFR) for each load, on the day of the fuel invoice. Each fuel invoice in Tank Receipts dated between #{fmtDate(fromDate)} and #{fmtDate(toDate)} should have its invoice and its LFR on the SOA. An LFR debit with no Tank Receipt is a load that is not entered in PetroMath.
+
+                    - const t = lfr.totals
+                    .row.no-gutters.mb-2
+                        .col-6.col-md-2.p-1
+                            .stat-tile
+                                .lbl Fuel invoices
+                                .val= t.receipts
+                                .small.text-muted #{t.kl.toFixed(0)} KL with LFR
+                        .col-6.col-md-2.p-1
+                            .stat-tile
+                                .lbl LFR debited
+                                .val ₹#{fmtAmt(t.lfrAmount)}
+                                .small.text-muted #{t.withLfr} load(s)#{t.perKl ? ' · ₹' + fmtAmt(t.perKl) + '/KL' : ''}
+                        .col-6.col-md-2.p-1
+                            .stat-tile
+                                .lbl No LFR found
+                                .val(class=(t.noLfr ? 'text-warning' : ''))= t.noLfr
+                                .small.text-muted fuel invoice(s)
+                        .col-6.col-md-2.p-1
+                            .stat-tile
+                                .lbl Not on SOA
+                                .val(class=(t.noSoa ? 'text-warning' : ''))= t.noSoa
+                                .small.text-muted fuel invoice(s)
+                        .col-6.col-md-2.p-1
+                            .stat-tile
+                                .lbl LFR, no Tank Receipt
+                                .val(class=(t.stray ? 'text-danger' : ''))= t.stray
+                                .small.text-muted ₹#{fmtAmt(t.strayAmount)}
+
+                    if lfr.strayLfr.length
+                        .card.border-danger.mb-3
+                            .card-header.py-2.text-danger.font-weight-bold
+                                | LFR debits with no fuel invoice in Tank Receipts
+                            .card-body.p-2
+                                .small.text-muted.mb-1 Each is a load #{oilCompany} charged the license fee on. Enter its fuel invoice in Tank Receipts (it should be dated within #{lfr.lfrDays} days of the LFR).
+                                table.table.table-sm.mb-0.m-stack
+                                    thead.thead-light
+                                        tr
+                                            th Date
+                                            th Ledger
+                                            th.sc-hide-sm Narration
+                                            th.num LFR ₹
+                                    tbody
+                                        each l in lfr.strayLfr
+                                            tr.table-danger
+                                                td.m-title.text-nowrap= fmtDate(l.trans_date)
+                                                td(data-label="Ledger")= l.ledger_name
+                                                td.sc-hide-sm.small(data-label="Narration")= l.remarks
+                                                td.num(data-label="LFR ₹")= fmtAmt(l.debit_amount)
+
+                    if !lfr.receipts.length
+                        .text-muted.small No #{oilCompany} fuel invoices in Tank Receipts dated between #{fmtDate(fromDate)} and #{fmtDate(toDate)}.
+                    else
+                        table.table.table-sm.table-hover.m-stack.m-collapse#reportTable
+                            thead.thead-light
+                                tr
+                                    th Date
+                                    th Fuel invoice
+                                    th.sc-hide-sm Products (KL)
+                                    th.num KL
+                                    th.num Invoice ₹
+                                    th On SOA
+                                    th.num LFR ₹
+                                    th.num ₹/KL
+                            tbody
+                                each r in lfr.receipts
+                                    tr(class=(r.status === 'NO_LFR' ? 'table-warning' : ''))
+                                        td.m-title.text-nowrap
+                                            = fmtDate(r.invoice_date)
+                                            span.m-only  · #{r.invoice_number}
+                                        td.m-hide= r.invoice_number
+                                        td.sc-hide-sm.small(data-label="Products")= r.products
+                                        td.num(data-label="KL")= r.kl.toFixed(3)
+                                        td.num(data-label="Invoice ₹")= fmtAmt(r.total_invoice_amount)
+                                        td(data-label="On SOA")
+                                            if r.soa
+                                                span(title=r.soa.ledger_name)= fmtDate(r.soa.trans_date)
+                                            else
+                                                span.badge.badge-warning(title=`No debit of this amount on the SOA within ${lfr.soaDays} days`) Not found
+                                        td.num.m-summary(data-label="LFR ₹")
+                                            if r.lfr
+                                                = fmtAmt(r.lfr.debit_amount)
+                                                if r.lfr.trans_date !== r.invoice_date
+                                                    .small.text-muted= fmtDate(r.lfr.trans_date)
+                                            else
+                                                span.badge.badge-warning No LFR
+                                        td.num(data-label="₹/KL")= r.per_kl ? fmtAmt(r.per_kl) : ''
+                        p.small.text-muted
+                            | LFR is paired with the fuel invoice of the same day (else the nearest within #{lfr.lfrDays} days); the SOA invoice by the same amount within #{lfr.soaDays} days. ₹/KL differs by product (petrol and diesel have different rates), so a load's ₹/KL depends on its mix. "No LFR": the oil company may not have debited it yet, or the debit is tagged to another ledger.
+
+        +cardToggleMobile('table.m-collapse > tbody > tr:not(.m-static)')
+
+        script.
+            (function () {
+                // ── Period presets: fill From/To and show ──
+                (function () {
+                    var sel = document.getElementById('periodPreset');
+                    var fromEl = document.getElementById('periodFrom'), toEl = document.getElementById('periodTo');
+                    if (!sel || !fromEl || !toEl) return;
+                    function iso(d) {
+                        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                    }
+                    function ranges() {
+                        var t = new Date(), y = t.getFullYear(), m = t.getMonth();
+                        var fy = m >= 3 ? y : y - 1;   // FY starts 1-Apr
+                        return {
+                            this_month: [iso(new Date(y, m, 1)), iso(t)],
+                            last_month: [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))],
+                            this_fy: [fy + '-04-01', (fy + 1) + '-03-31'],
+                            last_fy: [(fy - 1) + '-04-01', fy + '-03-31']
+                        };
+                    }
+                    var r = ranges();
+                    sel.value = Object.keys(r).filter(function (k) { return r[k][0] === fromEl.value && r[k][1] === toEl.value; })[0] || 'custom';
+                    sel.addEventListener('change', function () {
+                        var p = ranges()[sel.value];
+                        if (!p) return;
+                        fromEl.value = p[0]; toEl.value = p[1];
+                        document.getElementById('periodForm').submit();
+                    });
+                    [fromEl, toEl].forEach(function (el) { el.addEventListener('change', function () { sel.value = 'custom'; }); });
+                })();
+
+                function fmt(n) { return Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+                // ── Ledger tiles filter the rows (and the total) ──
+                (function () {
+                    var tiles = document.querySelectorAll('.charge-tile');
+                    if (!tiles.length) return;
+                    var note = document.getElementById('chargeFilterNote');
+                    var totalEl = document.getElementById('chargeTotal');
+                    var current = null;
+                    function apply(code) {
+                        current = code;
+                        var name = '', total = 0;
+                        tiles.forEach(function (t) {
+                            var on = t.dataset.charge === code;
+                            if (on) name = t.querySelector('.lbl').textContent;
+                            t.classList.toggle('active', on);
+                            t.classList.toggle('dim', !!code && !on);
+                        });
+                        document.querySelectorAll('tbody > tr[data-charge]').forEach(function (tr) {
+                            var show = !code || tr.dataset.charge === code;
+                            tr.classList.toggle('d-none', !show);
+                            if (show) total += Number(tr.querySelector('td.m-summary').textContent.replace(/,/g, '')) || 0;
+                        });
+                        if (totalEl) totalEl.textContent = code ? fmt(total) : fmt(totalEl.dataset.total);
+                        if (note) {
+                            note.classList.toggle('d-none', !code);
+                            document.getElementById('chargeFilterName').textContent = name;
+                        }
+                    }
+                    tiles.forEach(function (t) {
+                        function toggle() { apply(current === t.dataset.charge ? null : t.dataset.charge); }
+                        t.addEventListener('click', toggle);
+                        t.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+                    });
+                    var clear = document.getElementById('chargeFilterClear');
+                    if (clear) clear.addEventListener('click', function (e) { e.preventDefault(); apply(null); });
+                })();
+
+                // ── Download the visible rows as CSV ──
+                (function () {
+                    var btn = document.getElementById('csvBtn');
+                    var table = document.getElementById('reportTable');
+                    if (!btn) return;
+                    if (!table) { btn.disabled = true; return; }
+                    function cell(td) {
+                        var c = td.cloneNode(true);
+                        c.querySelectorAll('.m-only').forEach(function (x) { x.remove(); });
+                        var s = c.textContent.replace(/\s+/g, ' ').trim();
+                        if (/^-?[\d,]+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+                        return '"' + s.replace(/"/g, '""') + '"';
+                    }
+                    btn.addEventListener('click', function () {
+                        var lines = [];
+                        table.querySelectorAll('tr').forEach(function (tr) {
+                            if (tr.classList.contains('d-none')) return;
+                            lines.push(Array.prototype.map.call(tr.querySelectorAll('th, td'), cell).join(','));
+                        });
+                        var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+                        var a = document.createElement('a');
+                        a.href = URL.createObjectURL(blob);
+                        a.download = 'soa-#{tab}-#{user.location_code}-#{fromDate}-to-#{toDate}.csv';
+                        document.body.appendChild(a); a.click(); a.remove();
+                    });
+                })();
+            })();
