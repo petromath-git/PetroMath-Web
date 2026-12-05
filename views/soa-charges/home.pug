@@ -125,12 +125,7 @@ block content
 
             //- ───────────────────────── LFR check ─────────────────────────
             if tab === 'lfr'
-                if iocl
-                    .alert.alert-info
-                        | IOCL charges the license fee once a month, on one LFR invoice for all the loads of the month. Check it in
-                        a.ml-1(href=`/oil-invoices?tab=lfr&from=${fromDate}&to=${toDate}`) IOCL Invoices &gt; LFR Check
-                        | .
-                else if lfr.noSupplier
+                if lfr.noSupplier
                     .alert.alert-info
                         | The oil company account has no supplier set (Setup &gt; Oil Company Accounts), so its fuel invoices in Tank Receipts cannot be found.
                 else
