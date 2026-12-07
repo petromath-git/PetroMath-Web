@@ -232,7 +232,11 @@ function showProductMasterRow(obj, prefix) {
 let cashflowReloadAfterSave = false;
 
 function saveCashFlowTxnsAndDenoms() {
-    document.getElementById('cashflow-close').disabled = false;
+    // tkt #525: CLOSE stays disabled until the save (and the Day Close
+    // regenerate it triggers) has finished. Closing mid-save lost the lines of
+    // cash receipts / employee advances (MME 05-Dec-2026).
+    const closeBtn = document.getElementById('cashflow-close');
+    closeBtn.disabled = true;
     return new Promise((resolve, reject) => {
         const divId = 'cashflow-txn-data';
         validateDivTabPromise(divId)
@@ -242,6 +246,8 @@ function saveCashFlowTxnsAndDenoms() {
                         if (cashflowReloadAfterSave) {
                             // New cash receipts: reload so generate_cashflow shows their lines
                             setTimeout(() => window.location.reload(), 800);
+                        } else if (values[0] && values[1]) {
+                            closeBtn.disabled = false;
                         }
                         if (values[0] && values[1]) {
                             resolve(true);
