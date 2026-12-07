@@ -6,6 +6,48 @@ const CashFlowDenoms = db.cashflow_denoms;
 const config = require("../config/app-config");
 const { Sequelize, Op } = require("sequelize");
 
+// tkt #525: generate_cashflow and the Day Close CLOSE must never overlap.
+// SAVE posts receipts / employee entries, each followed by a regenerate that
+// takes several seconds; a CLOSE landing in that window let after_cashflow_close
+// stamp cashflow_date on the claimed receipts / ledger rows, and the regenerate
+// then deleted their lines and skipped the now-stamped rows - money in the
+// customer / employee ledger but missing from Day Close (MME 05-Dec, KAF
+// 04-Dec 2026). Every regenerate, Day Close entry save/delete, close and reopen
+// runs through a per-Day Close queue. Prod runs one Node process (pm2 fork).
+const cashflowLocks = new Map();
+function withCashflowLock(cashflowId, fn) {
+    const key = String(cashflowId);
+    const prev = cashflowLocks.get(key) || Promise.resolve();
+    const run = prev.then(fn);
+    const tail = run.catch(() => {});
+    cashflowLocks.set(key, tail);
+    tail.then(() => { if (cashflowLocks.get(key) === tail) cashflowLocks.delete(key); });
+    return run;
+}
+
+async function getClosingStatus(cashflowId) {
+    const rows = await db.sequelize.query(
+        'SELECT closing_status FROM t_cashflow_closing WHERE cashflow_id = :cashflowId',
+        { replacements: { cashflowId }, type: Sequelize.QueryTypes.SELECT });
+    return rows[0] ? rows[0].closing_status : null;
+}
+
+// Entries can only be added to / removed from a DRAFT Day Close.
+async function assertDraft(cashflowId) {
+    if (await getClosingStatus(cashflowId) !== 'DRAFT') {
+        const err = new Error('This Day Close is already closed. Reopen it to change its entries.');
+        err.code = 'DAY_CLOSE_NOT_DRAFT';
+        throw err;
+    }
+}
+
+// Regenerates only a DRAFT Day Close: on a CLOSED one generate_cashflow would
+// drop the lines of rows the close already stamped. Call inside the lock.
+async function generateIfDraft(cashflowId) {
+    if (await getClosingStatus(cashflowId) !== 'DRAFT') return;
+    await db.sequelize.query('CALL generate_cashflow(:cashflowId)', { replacements: { cashflowId } });
+}
+
 module.exports = {
     findCashflow: (locationCode, cashflowId) => {
         return CashFlowClosing.findOne({
@@ -303,7 +345,8 @@ module.exports = {
     // Close so they show up as its linked "Cash Receipt" lines. A row may
     // replace an old free-text Cash Receipt line (replacesTxnId), which is
     // removed in the same transaction.
-    createDayCloseReceipts: async (cashflow, rows, username) => {
+    createDayCloseReceipts: (cashflow, rows, username) => withCashflowLock(cashflow.cashflowId, async () => {
+        await assertDraft(cashflow.cashflowId);
         await db.sequelize.transaction(async (t) => {
             for (const row of rows) {
                 await db.sequelize.query(`
@@ -333,8 +376,8 @@ module.exports = {
                 }
             }
         });
-        await db.sequelize.query('CALL generate_cashflow(:cashflowId)', { replacements: { cashflowId: cashflow.cashflowId } });
-    },
+        await generateIfDraft(cashflow.cashflowId);
+    }),
     findDayCloseReceipt: (receiptId) => {
         return db.sequelize.query(`
             SELECT treceipt_id, origin_cashflow_id, location_code, recon_match_id, manual_recon_flag
@@ -344,12 +387,13 @@ module.exports = {
     },
     // Removes a receipt entered from a DRAFT Day Close, then regenerates the
     // Day Close so its linked line disappears too.
-    deleteDayCloseReceipt: async (receiptId, cashflowId) => {
+    deleteDayCloseReceipt: (receiptId, cashflowId) => withCashflowLock(cashflowId, async () => {
+        await assertDraft(cashflowId);
         await db.sequelize.query(`
             DELETE FROM t_receipts WHERE treceipt_id = :receiptId AND origin_cashflow_id = :cashflowId
         `, { replacements: { receiptId, cashflowId } });
-        await db.sequelize.query('CALL generate_cashflow(:cashflowId)', { replacements: { cashflowId } });
-    },
+        await generateIfDraft(cashflowId);
+    }),
     // Account Heads whose Day Close line is an employee ledger entry
     // (m_account_heads.employee_ledger_txn_type: Salary Advance -> ADVANCE,
     // Salary Payout -> PAYMENT, Salary Advance Recovery -> ADVANCE_RECOVERY),
@@ -378,7 +422,8 @@ module.exports = {
     // tagged with origin_cashflow_id, then regenerates the Day Close so they
     // show up as its linked lines. A row may replace an old free-text salary
     // line (replacesTxnId), removed in the same transaction.
-    createDayCloseEmployeeEntries: async (cashflow, rows, username) => {
+    createDayCloseEmployeeEntries: (cashflow, rows, username) => withCashflowLock(cashflow.cashflowId, async () => {
+        await assertDraft(cashflow.cashflowId);
         await db.sequelize.transaction(async (t) => {
             for (const row of rows) {
                 const isCredit = row.txnType === 'ADVANCE_RECOVERY';
@@ -411,8 +456,8 @@ module.exports = {
                 }
             }
         });
-        await db.sequelize.query('CALL generate_cashflow(:cashflowId)', { replacements: { cashflowId: cashflow.cashflowId } });
-    },
+        await generateIfDraft(cashflow.cashflowId);
+    }),
     findDayCloseEmployeeEntry: (ledgerId) => {
         return db.sequelize.query(`
             SELECT ledger_id, origin_cashflow_id, location_code
@@ -423,19 +468,17 @@ module.exports = {
     // Removes an employee ledger entry entered from a DRAFT Day Close (the
     // before_employee_ledger_delete trigger logs it to history), then
     // regenerates the Day Close so its linked line disappears too.
-    deleteDayCloseEmployeeEntry: async (ledgerId, cashflowId, username) => {
+    deleteDayCloseEmployeeEntry: (ledgerId, cashflowId, username) => withCashflowLock(cashflowId, async () => {
+        await assertDraft(cashflowId);
         await db.sequelize.transaction(async (t) => {
             await db.sequelize.query('SET @ledger_action_by = :username', { replacements: { username }, transaction: t });
             await db.sequelize.query(`
                 DELETE FROM t_employee_ledger WHERE ledger_id = :ledgerId AND origin_cashflow_id = :cashflowId
             `, { replacements: { ledgerId, cashflowId }, transaction: t });
         });
-        await db.sequelize.query('CALL generate_cashflow(:cashflowId)', { replacements: { cashflowId } });
-    },
-    triggerGenerateCashflow : (cashflowId) => {
-        const cashflowTxn = db.sequelize.query('CALL generate_cashflow(' + cashflowId + ');', null, { raw: true });
-        return cashflowTxn;
-    },
+        await generateIfDraft(cashflowId);
+    }),
+    triggerGenerateCashflow : (cashflowId) => withCashflowLock(cashflowId, () => generateIfDraft(cashflowId)),
     saveCashflowTxns: (data) => {
         const txns = CashFlowTxn.bulkCreate(data, {returning: true,
             updateOnDuplicate: ["description", "type", "account_head_id", "entry_type", "digital_vendor_id", "amount", "updated_by", "updation_date"]});
@@ -447,15 +490,15 @@ module.exports = {
     },
     // closedByName is only passed when the location captures it (tkt #496);
     // otherwise the column is left untouched.
-    finishClosing: (cashflowId, closedByName) => {
+    // Queued behind any running regenerate / entry save (tkt #525).
+    finishClosing: (cashflowId, closedByName) => withCashflowLock(cashflowId, () => {
         const values = { status: 'CLOSED' };
         if (closedByName !== undefined) values.closed_by_name = closedByName;
-        const closingTxn = CashFlowClosing.update(
+        return CashFlowClosing.update(
             values,
             { where: { cashflowId: cashflowId } }
         );
-        return closingTxn;
-    },
+    }),
     deleteCashFlow: (cashflowId) => {
         return db.sequelize.query(
             'CALL delete_cashflow(' + cashflowId + ');', null, { raw: true }
@@ -546,7 +589,7 @@ canReopenCashflow: async (cashflowId, locationCode) => {
 },
 
 // Reopen cashflow (update status to DRAFT)
-reopenCashflow: async (cashflowId, locationCode, userId) => {
+reopenCashflow: (cashflowId, locationCode, userId) => withCashflowLock(cashflowId, () => {
     return db.sequelize.transaction(async (t) => {
         const result = await db.sequelize.query(
             `UPDATE t_cashflow_closing
@@ -593,5 +636,5 @@ reopenCashflow: async (cashflowId, locationCode, userId) => {
 
         return result[1]; // returns number of rows affected
     });
-},
+}),
 };
