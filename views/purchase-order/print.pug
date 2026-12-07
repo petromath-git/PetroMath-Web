@@ -1,0 +1,122 @@
+//- Purchase Order PDF (tkt #507). Rendered by controllers/purchase-order-controller.js
+//- into puppeteer with JS off: keep it self-contained (inline CSS, data: URI logo, no scripts).
+doctype html
+html(lang='en')
+    head
+        meta(charset='UTF-8')
+        title PO #{po.po_no} #{po.supplier_name}
+        style.
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #222; }
+            .head { display: flex; align-items: center; border-bottom: 2px solid #222; padding-bottom: 6px; margin-bottom: 8px; }
+            .head .logo { width: 70px; }
+            .head .logo img { max-height: 54px; max-width: 66px; }
+            .head .bunk { flex: 1; text-align: center; }
+            .head .bunk .name { font-size: 16px; font-weight: bold; }
+            .head .bunk div { font-size: 10px; }
+            .head .spacer { width: 70px; }
+            h1 { font-size: 15px; text-align: center; margin: 4px 0 10px; letter-spacing: 1px; }
+            .flag { color: #c0392b; font-size: 11px; border: 1px solid #c0392b; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+            .parties { display: flex; gap: 10px; margin-bottom: 10px; }
+            .box { flex: 1; border: 1px solid #bbb; padding: 6px 8px; }
+            .box .l { font-size: 9px; color: #555; text-transform: uppercase; margin-bottom: 2px; }
+            .box .n { font-weight: bold; font-size: 12px; }
+            .box .addr { white-space: pre-line; }
+            .meta td { border: 0; padding: 1px 0; }
+            .meta td:first-child { color: #555; width: 70px; }
+            table.items { width: 100%; border-collapse: collapse; }
+            table.items tr { page-break-inside: avoid; }
+            table.items thead { display: table-header-group; }
+            table.items th, table.items td { border: 1px solid #aaa; padding: 4px 5px; vertical-align: top; }
+            table.items th { background: #e9ecef; text-align: left; }
+            .r { text-align: right; white-space: nowrap; }
+            .c { text-align: center; }
+            tfoot td { font-weight: bold; background: #f6f8fa; }
+            .notes { border: 1px solid #bbb; padding: 5px 8px; margin-top: 10px; white-space: pre-wrap; }
+            .sign { display: flex; justify-content: space-between; margin-top: 50px; }
+            .sign div { width: 40%; text-align: center; border-top: 1px solid #555; padding-top: 4px; }
+            .sign .who { font-weight: bold; }
+    body
+        .head
+            .logo
+                if logo
+                    img(src=logo alt='')
+            .bunk
+                .name= location.location_name
+                if location.address
+                    div= location.address
+                if location.gst_number
+                    div GSTIN: #{location.gst_number}
+            .spacer
+
+        h1 PURCHASE ORDER
+            if po.status === 'DRAFT'
+                span.flag DRAFT – NOT APPROVED
+            else if po.status === 'CANCELLED'
+                span.flag CANCELLED
+
+        .parties
+            .box
+                .l To (supplier)
+                .n= po.supplier_name
+                if po.supplier_address
+                    .addr= po.supplier_address
+                if po.supplier_gstin
+                    div GSTIN: #{po.supplier_gstin}
+            .box(style="flex:0 0 38%")
+                table.meta
+                    tr
+                        td PO No.
+                        td: b= po.po_no
+                    tr
+                        td PO Date
+                        td: b= fmtDate(po.po_date_str)
+                    tr
+                        td Deliver to
+                        td= location.location_name
+
+        table.items
+            thead
+                tr
+                    th.c(style="width:28px") Sl No
+                    th Product Description
+                    th HSN
+                    th.c UoM
+                    th.r Qty
+                    th.r Rate (Rs.)
+                    th.r Value (Rs.)
+                    th.r GST %
+                    th.r GST (Rs.)
+                    th.r Total (Rs.)
+            tbody
+                each l, i in po.lines
+                    - var v = lineValues(l)
+                    tr
+                        td.c= i + 1
+                        td= l.product_name
+                        td= l.hsn_code || ''
+                        td.c= l.unit || ''
+                        td.r= fmtQty(l.qty)
+                        td.r= l.rate === null ? '' : inr(l.rate)
+                        td.r= l.rate === null ? '' : inr(v.value)
+                        td.r= l.gst_pct === null ? '' : fmtQty(l.gst_pct)
+                        td.r= l.rate === null ? '' : inr(v.gst)
+                        td.r= l.rate === null ? '' : inr(v.total)
+            tfoot
+                tr
+                    td(colspan="6") Total
+                    td.r= inr(totals.value)
+                    td
+                    td.r= inr(totals.gst)
+                    td.r= inr(totals.total)
+
+        if po.remarks
+            .notes Remarks: #{po.remarks}
+
+        .sign
+            div
+                .who= po.made_by_name || po.made_by || ''
+                | Purchase order made by
+            div
+                .who= po.approved_by_name || po.approved_by || ''
+                | Approved by

@@ -17,6 +17,7 @@ module.exports = {
                             createdBy: supplier.created_by,
                             creation_date: dateFormat(supplier.creation_date, "dd-mm-yyyy"),
                             gstin: supplier.gstin,
+                            address: supplier.address,
                             remittanceBankId: supplier.remittance_bank_id,
                             bankName: supplier.RemittanceBank ? (supplier.RemittanceBank.account_nickname || supplier.RemittanceBank.bank_name) : null
                         });
@@ -91,6 +92,7 @@ module.exports = {
                 supplier_name: supplierData.name,
                 supplier_short_name: supplierData.shortName,
                 gstin: supplierData.gstin || null,
+                address: String(supplierData.address || '').trim().slice(0, 500) || null,
                 remittance_bank_id: supplierData.remittanceBankId || null,
                 updated_by: username,
                 updation_date: new Date()
