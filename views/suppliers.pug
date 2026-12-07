@@ -111,6 +111,9 @@ block content
                             label GSTIN
                             input.form-control(type="text", name="gstin", id="edit_supplier_gstin", maxlength="15")
                         .form-group
+                            label Address
+                            textarea.form-control(name="address", id="edit_supplier_address", maxlength="500", rows="2", placeholder="Printed on purchase orders")
+                        .form-group
                             label Remittance Bank
                             select.form-control(name="remittanceBankId", id="edit_supplier_remittance_bank_id")
                                 option(value="") Select Bank
@@ -169,6 +172,7 @@ block content
             document.getElementById('edit_supplier_name').value = supplier.name || '';
             document.getElementById('edit_supplier_short_name').value = supplier.shortName || '';
             document.getElementById('edit_supplier_gstin').value = supplier.gstin || '';
+            document.getElementById('edit_supplier_address').value = supplier.address || '';
             document.getElementById('edit_supplier_remittance_bank_id').value = supplier.remittanceBankId || '';
         }
 
@@ -178,6 +182,7 @@ block content
                 name: document.getElementById('edit_supplier_name').value,
                 shortName: document.getElementById('edit_supplier_short_name').value,
                 gstin: document.getElementById('edit_supplier_gstin').value,
+                address: document.getElementById('edit_supplier_address').value,
                 remittanceBankId: document.getElementById('edit_supplier_remittance_bank_id').value
             };
 

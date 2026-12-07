@@ -1,0 +1,38 @@
+//- Shared bits for the Purchase Order pages (tkt #507)
+mixin poStyles()
+    style.
+        .po-wrap { padding: 12px 15px 40px; }
+        .po-header { border-bottom: 2px solid #dee2e6; margin-bottom: 12px; padding-bottom: 6px; }
+        .po-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .po-neg { color: #c0392b; font-weight: 600; }
+        .po-pos { color: #1e7e34; font-weight: 600; }
+        .po-input { max-width: 100px; text-align: right; margin-left: auto; }
+        @media print {
+            body { background: #fff !important; }
+            .sidebar, .top-bar, .preview-mode-banner, #static-snackbar, #snackbar { display: none !important; }
+        }
+
+mixin poAlert()
+    div#poAlert.alert.d-print-none(role="alert" style="display:none; white-space:pre-line;")
+
+mixin poScript()
+    script.
+        window.po = {
+            show: function (msg, type) {
+                var el = document.getElementById('poAlert');
+                el.className = 'alert d-print-none alert-' + (type || 'danger');
+                el.textContent = msg;
+                el.style.display = 'block';
+                window.scrollTo(0, 0);
+            },
+            send: async function (method, url, body) {
+                var r = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: body ? JSON.stringify(body) : undefined
+                });
+                var data;
+                try { data = await r.json(); } catch (e) { data = { success: false, error: 'Unexpected reply from the server (' + r.status + ').' }; }
+                return data;
+            }
+        };

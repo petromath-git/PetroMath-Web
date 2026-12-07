@@ -25,6 +25,12 @@ module.exports = function(sequelize, DataTypes) {
             allowNull: true,
             comment: 'Supplier GSTIN for GST ITC claims'
         },
+        // Printed on purchase orders (tkt #507)
+        address: {
+            type: DataTypes.STRING(500),
+            allowNull: true,
+            field: 'address'
+        },
         // Purchase-invoice help panel to show: IOCL | BPCL | HPCL | GENERIC; NULL = location's oil company
         invoice_format: {
             type: DataTypes.STRING(10),

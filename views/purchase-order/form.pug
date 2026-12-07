@@ -1,0 +1,213 @@
+extends ../layout
+include _common
+
+block content
+    +poStyles()
+    style.
+        .po-table td { vertical-align: middle; }
+        .po-table tr.po-has-qty { background: #f1f8ff; }
+        .po-low { color: #c0392b; font-weight: 600; }
+        /* Phones: each product becomes a small card */
+        @media (max-width: 991px) {
+            .po-table thead { display: none; }
+            .po-table, .po-table tbody, .po-table tr, .po-table td { display: block; width: 100%; }
+            .po-table tr { border: 1px solid #dee2e6; border-radius: 4px; margin-bottom: 8px; padding: 6px 8px; }
+            .po-table td { border: 0; padding: 2px 0; display: flex; justify-content: space-between; align-items: center; text-align: right; }
+            .po-table td::before { content: attr(data-label); color: #6c757d; font-size: .85rem; text-align: left; padding-right: 8px; }
+            .po-table td.po-name { font-weight: 600; text-align: left; display: block; }
+            .po-table td.po-name::before { content: none; }
+            .po-table tfoot tr { border: 0; }
+            .po-input { max-width: 130px; }
+        }
+    .po-wrap
+        .po-header
+            h4.mb-0.text-primary= po ? ('Edit PO ' + po.po_no + ' (draft)') : 'New Purchase Order'
+            small.text-muted
+                | Suggested qty = average daily sale × #{coverDays} days − book stock − qty already on order.
+                | Sales from #{fmtDate(salesFrom)} to #{fmtDate(salesTo)} (#{lookback} days).
+        +poAlert()
+
+        .card.mb-3
+            .card-body.pb-1
+                .form-row
+                    .form-group.col-12.col-md-4
+                        label.font-weight-bold(for="supplierId") Supplier
+                        select.form-control#supplierId
+                            option(value="") Pick supplier…
+                            each s in suppliers
+                                option(value=s.supplier_id selected=(String(s.supplier_id) === String(supplierId)))= s.supplier_name
+                    .form-group.col-6.col-md-2
+                        label.font-weight-bold(for="poDate") PO date
+                        input.form-control#poDate(type="date" value=poDate max=today)
+                    .form-group.col-6.col-md-2
+                        label.font-weight-bold(for="coverDays") Stock for (days)
+                        input.form-control#coverDays(type="number" min="1" max="365" value=coverDays)
+                    .form-group.col-6.col-md-2
+                        label.font-weight-bold(for="lookback") Sales of last
+                        select.form-control#lookback
+                            each lb in lookbacks
+                                option(value=lb selected=(lb === lookback)) #{lb} days
+                    .form-group.col-6.col-md-2.d-flex.align-items-end
+                        button.btn.btn-outline-primary.btn-block#recalc(type="button" title="Works out the suggestions again. Quantities you typed are cleared.") Recalculate
+                .form-row
+                    .form-group.col-12
+                        label.font-weight-bold(for="remarks") Remarks
+                        input.form-control#remarks(type="text" maxlength="500" value=remarks placeholder="Delivery instructions, offer reference…")
+
+        .d-flex.flex-wrap.align-items-center.mb-2
+            .custom-control.custom-checkbox.mr-4
+                input.custom-control-input#onlySupplier(type="checkbox" checked)
+                label.custom-control-label(for="onlySupplier") Only products last bought from this supplier
+            .custom-control.custom-checkbox.mr-4
+                input.custom-control-input#onlyOrder(type="checkbox")
+                label.custom-control-label(for="onlyOrder") Only products to order
+            small.text-muted#shownCount
+
+        table.table.table-sm.po-table
+            thead.thead-light
+                tr
+                    th Product
+                    th.po-num Book stock
+                    th.po-num Sale / day
+                    th.po-num Days left
+                    th.po-num On order
+                    th.po-num Suggested
+                    th.po-num(style="width:110px") Order qty
+                    th.po-num(style="width:110px") Rate (Rs.)
+                    th.po-num(style="width:80px") GST %
+                    th.po-num Value (Rs.)
+            tbody
+                each r in rows
+                    tr.po-row(data-id=r.product_id data-supplier=(r.last_supplier_id || '') data-suggested=r.suggested data-saved=(r.po_qty !== undefined ? r.po_qty : ''))
+                        td.po-name
+                            | #{r.product_name}
+                            if r.unit
+                                small.text-muted  (#{r.unit})
+                            if r.last_supplier_name
+                                .small.text-muted.font-weight-normal Last: #{r.last_supplier_name}, #{fmtDate(r.last_invoice_date)}
+                            else
+                                .small.text-muted.font-weight-normal Not bought before
+                        td.po-num(data-label="Book stock" class=(r.stock !== null && r.stock < 0 ? 'po-neg' : ''))= r.stock === null ? '-' : fmtQty(r.stock)
+                        td.po-num(data-label="Sale / day")= r.sale_per_day ? fmtQty(r.sale_per_day) : '-'
+                        td.po-num(data-label="Days left" class=(r.days_left !== null && r.days_left < 7 ? 'po-low' : ''))= r.days_left === null ? '-' : r.days_left
+                        td.po-num(data-label="On order")= r.on_order ? fmtQty(r.on_order) : '-'
+                        td.po-num(data-label="Suggested")
+                            if r.suggested
+                                strong= fmtQty(r.suggested)
+                            else
+                                | -
+                        td.po-num(data-label="Order qty")
+                            input.form-control.form-control-sm.po-input.po-qty(type="number" min="0" step="any" inputmode="decimal")
+                        td.po-num(data-label="Rate (Rs.)")
+                            input.form-control.form-control-sm.po-input.po-rate(type="number" min="0" step="any" inputmode="decimal" value=(r.rate !== null ? r.rate : ''))
+                        td.po-num(data-label="GST %")
+                            input.form-control.form-control-sm.po-input.po-gst(type="number" min="0" max="40" step="any" inputmode="decimal" value=(r.gst_pct !== null ? r.gst_pct : ''))
+                        td.po-num.po-value(data-label="Value (Rs.)")
+            tfoot
+                tr
+                    td.font-weight-bold(colspan="9") Total before GST
+                    td.po-num.font-weight-bold#totValue
+                tr
+                    td(colspan="9") GST
+                    td.po-num#totGst
+                tr
+                    td.font-weight-bold(colspan="9") Total
+                    td.po-num.font-weight-bold#totAll
+
+        .d-flex.flex-wrap.mt-2
+            button.btn.btn-success.mr-2.mb-2#save(type="button")= po ? 'Save draft' : 'Save as draft'
+            a.btn.btn-outline-secondary.mb-2(href=(po ? '/purchase-orders/' + po.po_id : '/purchase-orders')) Back
+        p.small.text-muted A draft can be changed. A Manager or Admin approves it, then the PDF can be sent to the supplier.
+
+    +poScript()
+    script.
+        (function () {
+            var PO_ID = !{JSON.stringify(po ? po.po_id : null)};
+            var rows = Array.prototype.slice.call(document.querySelectorAll('.po-row'));
+            var supplierSel = document.getElementById('supplierId');
+            var onlySupplier = document.getElementById('onlySupplier');
+            var onlyOrder = document.getElementById('onlyOrder');
+            var inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            function val(el) { var n = parseFloat(el.value); return isFinite(n) ? n : 0; }
+
+            // Fill the order qty: a draft's saved qty, else the suggestion for this supplier's products
+            function prefill(force) {
+                rows.forEach(function (tr) {
+                    var q = tr.querySelector('.po-qty');
+                    if (q.dataset.touched && !force) return;
+                    if (PO_ID) { q.value = tr.dataset.saved; return; }   // editing a draft: only its saved lines
+                    var mine = supplierSel.value && tr.dataset.supplier === supplierSel.value;
+                    var sug = parseFloat(tr.dataset.suggested) || 0;
+                    q.value = mine && sug > 0 ? sug : '';
+                });
+            }
+            function refresh() {
+                var tv = 0, tg = 0, shown = 0;
+                rows.forEach(function (tr) {
+                    var qty = val(tr.querySelector('.po-qty')), rate = val(tr.querySelector('.po-rate')), gst = val(tr.querySelector('.po-gst'));
+                    var v = qty * rate;
+                    tr.querySelector('.po-value').textContent = qty ? inr.format(v) : '';
+                    tr.classList.toggle('po-has-qty', qty > 0);
+                    tv += v; tg += v * gst / 100;
+                    var show = true;
+                    if (onlySupplier.checked && supplierSel.value && tr.dataset.supplier !== supplierSel.value && !(qty > 0)) show = false;
+                    if (onlyOrder.checked && !(qty > 0) && !(parseFloat(tr.dataset.suggested) > 0)) show = false;
+                    tr.style.display = show ? '' : 'none';
+                    if (show) shown++;
+                });
+                document.getElementById('totValue').textContent = inr.format(tv);
+                document.getElementById('totGst').textContent = inr.format(tg);
+                document.getElementById('totAll').textContent = inr.format(tv + tg);
+                document.getElementById('shownCount').textContent = shown + ' of ' + rows.length + ' products shown';
+            }
+            rows.forEach(function (tr) {
+                tr.querySelectorAll('input').forEach(function (i) {
+                    i.addEventListener('input', function () {
+                        if (i.classList.contains('po-qty')) i.dataset.touched = '1';
+                        refresh();
+                    });
+                });
+            });
+            supplierSel.addEventListener('change', function () { prefill(false); refresh(); });
+            onlySupplier.addEventListener('change', refresh);
+            onlyOrder.addEventListener('change', refresh);
+            prefill(true); refresh();
+
+            document.getElementById('recalc').addEventListener('click', function () {
+                var touched = rows.some(function (tr) { return tr.querySelector('.po-qty').dataset.touched; });
+                if (touched && !confirm('Work out the suggestions again? Quantities you typed will be cleared.')) return;
+                var p = new URLSearchParams({
+                    days: document.getElementById('coverDays').value,
+                    lookback: document.getElementById('lookback').value,
+                    supplier: supplierSel.value
+                });
+                location.href = (PO_ID ? '/purchase-orders/' + PO_ID + '/edit' : '/purchase-orders/new') + '?' + p.toString();
+            });
+
+            document.getElementById('save').addEventListener('click', async function () {
+                if (!supplierSel.value) { po.show('Pick the supplier.'); return; }
+                var lines = [];
+                rows.forEach(function (tr) {
+                    var q = tr.querySelector('.po-qty').value.trim();
+                    if (q === '' || !(parseFloat(q) > 0)) return;
+                    lines.push({
+                        product_id: tr.dataset.id, qty: q,
+                        rate: tr.querySelector('.po-rate').value.trim(),
+                        gst_pct: tr.querySelector('.po-gst').value.trim()
+                    });
+                });
+                if (!lines.length) { po.show('Enter an order qty for at least one product.'); return; }
+                var btn = this; btn.disabled = true;
+                var d = await po.send(PO_ID ? 'PUT' : 'POST', PO_ID ? '/purchase-orders/' + PO_ID : '/purchase-orders', {
+                    supplier_id: supplierSel.value,
+                    po_date: document.getElementById('poDate').value,
+                    cover_days: document.getElementById('coverDays').value,
+                    lookback_days: document.getElementById('lookback').value,
+                    remarks: document.getElementById('remarks').value,
+                    lines: lines
+                });
+                btn.disabled = false;
+                if (!d.success) { po.show(d.error); return; }
+                location.href = '/purchase-orders/' + d.po_id;
+            });
+        })();

@@ -1,0 +1,177 @@
+extends ../layout
+include _common
+
+block content
+    +poStyles()
+    .po-wrap
+        .po-header.d-flex.flex-wrap.justify-content-between.align-items-center
+            div
+                h4.mb-0.text-primary
+                    | Purchase Order #{po.po_no}
+                    span.badge.ml-2(class='badge-' + (statusBadge[shownStatus] || 'secondary') style="font-size:.6em; vertical-align:middle;")= shownStatus
+                small.text-muted #{po.supplier_name} · #{fmtDate(po.po_date_str)}
+            .mt-2.mt-md-0
+                a.btn.btn-outline-secondary.btn-sm.mr-1.mb-1(href="/purchase-orders") All POs
+                if po.status === 'APPROVED'
+                    a.btn.btn-primary.btn-sm.mb-1(href="/purchase-orders/" + po.po_id + "/pdf" target="_blank" rel="noopener") PDF for supplier
+        +poAlert()
+
+        .row
+            .col-12.col-md-6.mb-3
+                .card.h-100
+                    .card-body.py-2
+                        h6.text-muted.mb-1 Supplier
+                        strong= po.supplier_name
+                        if po.supplier_address
+                            div.small(style="white-space:pre-line")= po.supplier_address
+                        else
+                            div.small.text-warning No address in the supplier master (Setup → Suppliers).
+                        if po.supplier_gstin
+                            div.small GSTIN: #{po.supplier_gstin}
+            .col-12.col-md-6.mb-3
+                .card.h-100
+                    .card-body.py-2.small
+                        div Made by: #[strong= po.made_by_name || po.made_by]
+                        if po.approved_by
+                            div Approved by: #[strong= po.approved_by_name || po.approved_by] on #{fmtDate(po.approved_at_str)}
+                        if po.status === 'CANCELLED'
+                            div.text-danger Cancelled by #{po.cancelled_by}: #{po.cancel_reason}
+                        if po.cover_days
+                            div.text-muted Suggested for #{po.cover_days} days of stock, sales of the last #{po.lookback_days || '-'} days
+                        if po.remarks
+                            div Remarks: #{po.remarks}
+
+        //- Actions
+        if po.status === 'DRAFT'
+            .alert.alert-secondary.d-flex.flex-wrap.align-items-center
+                span.mr-3.mb-1 This PO is a draft. It can be changed until it is approved.
+                if canEdit
+                    a.btn.btn-sm.btn-outline-primary.mr-2.mb-1(href="/purchase-orders/" + po.po_id + "/edit") Edit
+                if canApprove
+                    button.btn.btn-sm.btn-success.mr-2.mb-1#approve(type="button") Approve
+                if canEdit
+                    button.btn.btn-sm.btn-outline-danger.mb-1#delete(type="button") Delete draft
+
+        h6 Items
+        .table-responsive
+            table.table.table-sm
+                thead.thead-light
+                    tr
+                        th #
+                        th Product
+                        th.po-num Qty
+                        th.po-num Rate (Rs.)
+                        th.po-num Value (Rs.)
+                        th.po-num GST %
+                        th.po-num Total (Rs.)
+                tbody
+                    each l, i in po.lines
+                        - var v = lineValues(l)
+                        tr
+                            td= i + 1
+                            td
+                                | #{l.product_name}
+                                if l.unit
+                                    small.text-muted  (#{l.unit})
+                            td.po-num= fmtQty(l.qty)
+                            td.po-num= l.rate === null ? '-' : inr(l.rate)
+                            td.po-num= inr(v.value)
+                            td.po-num= l.gst_pct === null ? '-' : fmtQty(l.gst_pct)
+                            td.po-num= inr(v.total)
+                tfoot
+                    tr.font-weight-bold
+                        td(colspan="4") Total
+                        td.po-num= inr(totals.value)
+                        td.po-num= inr(totals.gst)
+                        td.po-num= inr(totals.total)
+
+        if po.status !== 'DRAFT'
+            h6.mt-4 Purchase invoices against this PO
+            if po.invoices.length
+                ul.list-group.mb-2
+                    each inv in po.invoices
+                        li.list-group-item.d-flex.justify-content-between.align-items-center.py-2
+                            span
+                                | #{inv.invoice_number} · #{fmtDate(inv.invoice_date)} · Rs. #{inr(inv.invoice_amount)}
+                                if inv.closing_status !== 'CLOSED'
+                                    span.badge.badge-light.border.ml-1 Draft
+                            if po.status === 'APPROVED'
+                                button.btn.btn-sm.btn-link.text-danger.po-unlink(type="button" data-id=inv.lubes_hdr_id) Remove
+            else
+                p.small.text-muted No invoice linked yet.
+            if po.status === 'APPROVED'
+                if linkable.length
+                    .form-inline.mb-3
+                        select.form-control.form-control-sm.mr-2.mb-1#linkInvoice(style="max-width:420px")
+                            option(value="") Pick the supplier's invoice…
+                            each inv in linkable
+                                option(value=inv.lubes_hdr_id)
+                                    | #{inv.invoice_number} · #{fmtDate(inv.invoice_date)} · Rs. #{inr(inv.invoice_amount)}
+                                    if inv.other_pos
+                                        |  (on PO #{inv.other_pos})
+                        button.btn.btn-sm.btn-primary.mb-1#linkBtn(type="button") Link invoice
+                else
+                    p.small.text-muted No purchase invoice from #{po.supplier_name} dated on or after #{fmtDate(po.po_date_str)} yet. Enter it in Lubes Invoice, then link it here.
+
+            if po.invoices.length
+                h6 Ordered vs received
+                .table-responsive
+                    table.table.table-sm
+                        thead.thead-light
+                            tr
+                                th Product
+                                th.po-num Ordered
+                                th.po-num Invoiced
+                                th.po-num Difference
+                        tbody
+                            each c in compare
+                                tr
+                                    td
+                                        | #{c.product_name}
+                                        if c.extra
+                                            span.badge.badge-info.ml-1 Not on PO
+                                    td.po-num= fmtQty(c.ordered)
+                                    td.po-num= fmtQty(c.received)
+                                    td.po-num(class=(c.diff < -0.0005 ? 'po-neg' : (c.diff > 0.0005 ? 'po-pos' : '')))= Math.abs(c.diff) < 0.0005 ? '-' : (c.diff > 0 ? '+' : '') + fmtQty(c.diff)
+
+            if po.status === 'APPROVED' && canApprove
+                .mt-4
+                    button.btn.btn-sm.btn-outline-danger#cancel(type="button") Cancel this PO
+
+    +poScript()
+    script.
+        (function () {
+            var ID = !{JSON.stringify(po.po_id)};
+            function on(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
+            async function act(btn, method, url, body) {
+                btn.disabled = true;
+                var d = await po.send(method, url, body);
+                if (!d.success) { po.show(d.error); btn.disabled = false; return false; }
+                return true;
+            }
+            on('approve', async function () {
+                if (!confirm('Approve this purchase order? It cannot be changed after approval.')) return;
+                if (await act(this, 'POST', '/purchase-orders/' + ID + '/approve')) location.reload();
+            });
+            on('delete', async function () {
+                if (!confirm('Delete this draft?')) return;
+                if (await act(this, 'DELETE', '/purchase-orders/' + ID)) location.href = '/purchase-orders';
+            });
+            on('cancel', async function () {
+                var reason = prompt('Why is this PO being cancelled?');
+                if (reason === null) return;
+                if (!reason.trim()) { po.show('Give a reason for cancelling.'); return; }
+                if (await act(this, 'POST', '/purchase-orders/' + ID + '/cancel', { reason: reason })) location.reload();
+            });
+            on('linkBtn', async function () {
+                var v = document.getElementById('linkInvoice').value;
+                if (!v) { po.show('Pick an invoice.'); return; }
+                if (await act(this, 'POST', '/purchase-orders/' + ID + '/invoices', { lubes_hdr_id: v })) location.reload();
+            });
+            document.querySelectorAll('.po-unlink').forEach(function (b) {
+                b.addEventListener('click', async function () {
+                    if (!confirm('Remove this invoice from the PO?')) return;
+                    if (await act(b, 'DELETE', '/purchase-orders/' + ID + '/invoices/' + b.dataset.id)) location.reload();
+                });
+            });
+        })();

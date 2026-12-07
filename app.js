@@ -642,6 +642,7 @@ app.use('/usage-dashboard', usageDashboardRoutes);
 app.use('/menu-management', menuManagementRoutes);
 app.use('/reports/stock', stockReportsRoutes);
 app.use('/nf-stock', require('./routes/nf-stock-routes'));   // Lube Room & Rack (tkt #510)
+app.use('/purchase-orders', require('./routes/purchase-order-routes'));   // Purchase Orders (tkt #507)
 app.use('/credit-master', creditMasterRoutes);
 app.use('/location-master', locationMasterRoutes);
 app.use('/masters/pump-tank',pumpTankRoutes);
@@ -1873,6 +1874,7 @@ app.put('/suppliers/:id', [isLoginEnsured, security.isAdmin()], function (req, r
             name: req.body.name,
             shortName: req.body.shortName,
             gstin: req.body.gstin,
+            address: req.body.address,
             remittanceBankId: req.body.remittanceBankId
         }, req.user.username).then(() => {
             res.json({ success: true });

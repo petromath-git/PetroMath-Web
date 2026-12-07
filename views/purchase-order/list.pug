@@ -1,0 +1,62 @@
+extends ../layout
+include _common
+
+block content
+    +poStyles()
+    .po-wrap
+        .po-header.d-flex.flex-wrap.justify-content-between.align-items-center
+            div
+                h4.mb-0.text-primary Purchase Orders
+                small.text-muted Lubes, distilled water and other non-fuel items
+            a.btn.btn-success.mt-2.mt-md-0(href="/purchase-orders/new") + New Purchase Order
+        +poAlert()
+        if messages && messages.error
+            .alert.alert-danger= messages.error
+
+        form.form-inline.mb-3(method="GET" action="/purchase-orders")
+            label.mr-2 From
+            input.form-control.form-control-sm.mr-2.mb-1(type="date" name="from" value=from max=today)
+            label.mr-2 To
+            input.form-control.form-control-sm.mr-2.mb-1(type="date" name="to" value=to max=today)
+            button.btn.btn-sm.btn-primary.mb-1(type="submit") Show
+
+        .d-none.d-lg-block
+            table.table.table-sm.table-hover
+                thead.thead-light
+                    tr
+                        th PO no
+                        th Date
+                        th Supplier
+                        th.po-num Items
+                        th.po-num Total (Rs.)
+                        th Made by
+                        th Approved by
+                        th Status
+                tbody
+                    each p in list
+                        tr(style="cursor:pointer" onclick="location.href='/purchase-orders/" + p.po_id + "'")
+                            td
+                                a(href="/purchase-orders/" + p.po_id) PO #{p.po_no}
+                            td= fmtDate(p.po_date)
+                            td= p.supplier_name
+                            td.po-num= p.line_count
+                            td.po-num= inr(p.total)
+                            td= p.made_by_name || ''
+                            td= p.approved_by_name || ''
+                            td
+                                span.badge(class='badge-' + (statusBadge[p.shown_status] || 'secondary'))= p.shown_status
+                    else
+                        tr
+                            td.text-center.text-muted(colspan="8") No purchase orders in these dates.
+        .d-lg-none
+            each p in list
+                a.card.mb-2.text-dark(href="/purchase-orders/" + p.po_id style="text-decoration:none")
+                    .card-body.py-2.px-3
+                        .d-flex.justify-content-between
+                            strong PO #{p.po_no} · #{p.supplier_name}
+                            span.badge(class='badge-' + (statusBadge[p.shown_status] || 'secondary'))= p.shown_status
+                        .d-flex.justify-content-between.small.text-muted
+                            span #{fmtDate(p.po_date)} · #{p.line_count} items
+                            span Rs. #{inr(p.total)}
+            else
+                .alert.alert-info No purchase orders in these dates.
