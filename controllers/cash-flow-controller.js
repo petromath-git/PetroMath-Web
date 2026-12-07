@@ -206,6 +206,9 @@ module.exports = {
         } catch (err) {
             console.error('Error saving Day Close cash receipts:', err);
             const dbErr = err && (err.original || err.parent);
+            if (err && err.code === 'DAY_CLOSE_NOT_DRAFT') {
+                return res.status(400).send({error: err.message});
+            }
             const message = dbErr && dbErr.sqlState === '45000' ? dbErr.sqlMessage : 'Error while saving the cash receipts.';
             res.status(500).send({error: message});
         }
@@ -228,6 +231,9 @@ module.exports = {
             res.status(200).send({message: 'Cash receipt deleted.'});
         } catch (err) {
             console.error('Error deleting Day Close cash receipt:', err);
+            if (err && err.code === 'DAY_CLOSE_NOT_DRAFT') {
+                return res.status(400).send({error: err.message});
+            }
             res.status(500).send({error: 'Error while deleting the cash receipt.'});
         }
     },
@@ -282,6 +288,9 @@ module.exports = {
         } catch (err) {
             console.error('Error saving Day Close employee entries:', err);
             const dbErr = err && (err.original || err.parent);
+            if (err && err.code === 'DAY_CLOSE_NOT_DRAFT') {
+                return res.status(400).send({error: err.message});
+            }
             const message = dbErr && dbErr.sqlState === '45000' ? dbErr.sqlMessage : 'Error while saving the employee entries.';
             res.status(500).send({error: message});
         }
@@ -301,6 +310,9 @@ module.exports = {
             res.status(200).send({message: 'Employee entry deleted.'});
         } catch (err) {
             console.error('Error deleting Day Close employee entry:', err);
+            if (err && err.code === 'DAY_CLOSE_NOT_DRAFT') {
+                return res.status(400).send({error: err.message});
+            }
             res.status(500).send({error: 'Error while deleting the employee entry.'});
         }
     },
@@ -438,6 +450,10 @@ module.exports = {
             return res.status(403).json({ 
                     error: 'Unauthorized: You cannot close cashflow records from other locations' 
                 });
+            }
+
+            if (cashflow.status === 'CLOSED') {
+                return res.status(400).json({ error: 'This Day Close is already closed.' });
             }
 
             // tkt #496: shared logins — capture who actually closed the day
