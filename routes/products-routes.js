@@ -444,7 +444,7 @@ const GROUP_LEDGER_NAMES = {
     tax:      'Duties & Taxes'
 };
 
-router.get('/ledger-map', [isLoginEnsured, security.isAdmin()], async (req, res) => {
+router.get('/ledger-map', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async (req, res) => {
     const locationCode = req.user.location_code;
     try {
         const [products, rawMappings, mapTypes] = await Promise.all([
@@ -488,7 +488,7 @@ router.get('/ledger-map', [isLoginEnsured, security.isAdmin()], async (req, res)
 // Body: { target_product_ids: [id, id, ...] }
 // Copies all map types from the source product to the specified targets.
 // INSERT IGNORE — will not overwrite existing mappings on target products.
-router.post('/api/ledger-maps/:productId/copy-to', [isLoginEnsured, security.isAdmin()], async (req, res) => {
+router.post('/api/ledger-maps/:productId/copy-to', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async (req, res) => {
     const locationCode       = req.user.location_code;
     const sourceId           = parseInt(req.params.productId);
     const { target_product_ids } = req.body;
@@ -533,7 +533,7 @@ router.post('/api/ledger-maps/:productId/copy-to', [isLoginEnsured, security.isA
     }
 });
 
-router.put('/api/ledger-maps/:productId/:mapType', [isLoginEnsured, security.isAdmin()], async (req, res) => {
+router.put('/api/ledger-maps/:productId/:mapType', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async (req, res) => {
     const { productId, mapType } = req.params;
     const { ledger_id } = req.body;
     const locationCode = req.user.location_code;
