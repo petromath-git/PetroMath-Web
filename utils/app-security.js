@@ -99,6 +99,31 @@ module.exports = {
         };
     },
 
+    // 🔹 Admin roles pass outright; any other role passes if it holds the given
+    //    permission at the session's location (e.g. MANAGE_GL_ACCOUNTING for an Auditor).
+    isAdminOrPermission: (permissionType) => {
+        return async (req, res, next) => {
+            try {
+                if (req.user && config.APP_CONFIGS.adminRoles.includes(req.user.Role)) {
+                    return next();
+                }
+                if (await module.exports.userHasPermission(req.user, permissionType)) {
+                    return next();
+                }
+                res.status(403).send('You do not have access to this page.');
+            } catch (error) {
+                console.error(`Error checking permission ${permissionType}:`, error);
+                res.status(500).send('Internal server error while checking permissions.');
+            }
+        };
+    },
+
+    // 🔹 Non-middleware form of the same check, for views (e.g. canEdit flags)
+    userHasPermission: async (user, permissionType) => {
+        if (!user || !user.Role || !user.location_code) return false;
+        return !!(await rolePermissionsDao.hasPermission(user.Role, user.location_code, permissionType));
+    },
+
     // 🔹 Permission-based access — passes if the user has ANY of the given permissions
     hasAnyPermission: (permissionTypes) => {
         return async (req, res, next) => {
