@@ -8,6 +8,7 @@ block content
         // Remove the .alert { display: none !important; } rule that was hiding messages
         nav { display: none !important; }
         footer { display: none !important; }
+        .app-logo.app-logo-beta { background: linear-gradient(135deg, #4a90e2 0%, #6aa6ea 100%); border-color: rgba(74, 144, 226, 0.3); box-shadow: 0 8px 32px rgba(74, 144, 226, 0.25); }
         .password-field-wrapper { position: relative; }
         .password-field-wrapper #pw { padding-right: 2.75rem; }
         .password-toggle-btn {
@@ -30,9 +31,9 @@ block content
                 div.col-11.col-sm-8.col-md-6.col-lg-4.col-xl-3
                     // App-style header
                     div.text-center.mb-4
-                        div.app-logo.mb-3
-                            //- Beta (canary) shows the blue logo, same as its favicon (tkt #501)
-                            - var loginLogo = (APP_VERSION === 'canary') ? 'mc_logo_beta' : 'mc_logo'
+                        //- Beta (canary) shows the blue logo in a blue box, same as its favicon (tkt #501)
+                        - var loginLogo = (APP_VERSION === 'canary') ? 'mc_logo_beta' : 'mc_logo'
+                        div.app-logo.mb-3(class=(APP_VERSION === 'canary' ? 'app-logo-beta' : undefined))
                             img(src=`/images/${loginLogo}.webp?v=${CACHE_BUST}`, alt='PetroMath Logo')
                         h2.app-title.mb-1.text-white PetroMath
                         p.app-subtitle.text-white Welcome Back

@@ -8,7 +8,8 @@ mixin pwaHead()
   meta(name="apple-mobile-web-app-capable" content="yes")
   meta(name="apple-mobile-web-app-title" content="PetroMath")
   meta(name="apple-mobile-web-app-status-bar-style" content="default")
-  link(rel="apple-touch-icon" href="/images/app-icons/icon-180.png")
+  //- Beta (canary) gets the blue app icons (tkt #501)
+  link(rel="apple-touch-icon" href=(APP_VERSION === 'canary' ? '/images/app-icons/icon-180-beta.png' : '/images/app-icons/icon-180.png'))
   script.
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
@@ -199,7 +200,7 @@ mixin pwaInstallHint(fixed)
     .pwa-hint-install { flex-shrink: 0; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 700; }
     .pwa-hint-close { flex-shrink: 0; width: 32px; height: 32px; border: 0; background: none; color: #5b6470; font-size: 16px; padding: 0; }
   .pwa-hint#pwaHint(hidden class=(fixed ? 'pwa-hint-fixed' : undefined) role="region" aria-label="Install app")
-    img(src="/images/app-icons/icon-192.png" alt="")
+    img(src=(APP_VERSION === 'canary' ? '/images/app-icons/icon-192-beta.png' : '/images/app-icons/icon-192.png') alt="")
     .pwa-hint-text
       strong Get the PetroMath app
       span#pwaHintMsg Install it on your phone for one-tap access.
