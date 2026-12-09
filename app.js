@@ -259,6 +259,11 @@ app.use(compression());
 app.get(['/sw.js', '/manifest.webmanifest'], function (req, res) {
     res.set('Cache-Control', 'no-cache');
     res.type(req.path === '/sw.js' ? 'application/javascript' : 'application/manifest+json');
+    // Beta (canary): installed app gets the blue icons (tkt #501)
+    if (req.path === '/manifest.webmanifest' && process.env.APP_VERSION === 'canary') {
+        const manifest = fs.readFileSync(path.join(__dirname, 'public', 'manifest.webmanifest'), 'utf8');
+        return res.send(manifest.replace(/app-icons\/icon-(\d+)\.png/g, 'app-icons/icon-$1-beta.png'));
+    }
     res.sendFile(path.join(__dirname, 'public', req.path));
 });
 
