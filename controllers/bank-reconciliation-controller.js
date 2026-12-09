@@ -631,6 +631,7 @@ uploadBankStatement: async (req, res) => {
         req.file.buffer = decrypted.buffer;
 
         let data;
+        let workbookSheet = null;
         if (isPdfFile(req.file.buffer)) {
             await debugLog(locationCode, `PDF detected, using PDF parser for ${template.bank_name}`);
             try {
@@ -656,20 +657,37 @@ uploadBankStatement: async (req, res) => {
             await debugLog(locationCode, 'Plain-text file detected (not a real binary workbook), using literal tab/newline parser to preserve original date text');
             data = parsePlainTextToData(req.file.buffer);
         } else {
-            const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+            // cellNF keeps each cell's number format (cell.z) so real date cells can be told apart
+            const workbook = XLSX.read(req.file.buffer, { type: 'buffer', cellNF: true });
             const sheetName = workbook.SheetNames[0];
-            const sheet = workbook.Sheets[sheetName];
-            data = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
+            workbookSheet = workbook.Sheets[sheetName];
+            data = XLSX.utils.sheet_to_json(workbookSheet, { header: 1, raw: false });
         }
+
+        const dateColIdx = columnToIndex(template.value_date_column || template.date_column);
+        // Real Excel date cells come out of raw:false as US "m/d/yy" text
+        // (e.g. 1-Oct-2026 -> "10/1/26"), which the DD/MM/YY rules then read
+        // as 10-Jan. Hand such cells to parseExcelDate as their serial number
+        // instead; text dates are untouched.
+        const dateCellValue = (i, row) => {
+            if (workbookSheet && workbookSheet['!ref']) {
+                const range = XLSX.utils.decode_range(workbookSheet['!ref']);
+                const cell = workbookSheet[XLSX.utils.encode_cell({ r: range.s.r + i, c: range.s.c + dateColIdx })];
+                if (cell && cell.t === 'n' && cell.z && XLSX.SSF.is_date(cell.z)) {
+                    return cell.v;
+                }
+            }
+            return row[dateColIdx];
+        };
 
         // ========== STEP 1: Parse all dates first to find earliest date ==========
         const tempDates = [];
         for (let i = template.data_start_row - 1; i < data.length; i++) {
             const row = data[i];
             if (!row || row.length === 0) continue;
-            
+
             const txnDate = parseExcelDate(
-                    row[columnToIndex(template.value_date_column || template.date_column)],
+                    dateCellValue(i, row),
                     template.date_format
                 );
             const normalizedTxnDate = normalizeYmd(txnDate);
@@ -720,7 +738,7 @@ uploadBankStatement: async (req, res) => {
             if (!row || row.length === 0) continue;
 
             const parsedTxnDate = parseExcelDate(
-                    row[columnToIndex(template.value_date_column || template.date_column)],
+                    dateCellValue(i, row),
                     template.date_format
                 );
             const txnDate = normalizeYmd(parsedTxnDate);
