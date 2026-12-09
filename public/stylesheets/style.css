@@ -1362,14 +1362,22 @@ body {
 }
 
 /* Menu Sections */
+/* Each .menu-section carries --g1/--g2 (its group colour, set inline from
+   utils/menu-style.js); headers, icon tiles and the active bar use them. */
 .menu-section {
-  margin: 15px 0;
+  margin: 10px 0;
+  --g1: #4facfe;
+  --g2: #2b6cff;
 }
 
 /* Group headers: near-white, a little larger than before (were 11px at 60% white,
    hard to read on the dark sidebar, tkt #482). */
 .menu-section-title {
-  padding: 11px 20px 9px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 9px 16px;
   font-size: 12.5px;
   text-transform: uppercase;
   letter-spacing: 0.8px;
@@ -1385,6 +1393,30 @@ body {
 
 .menu-section-title .collapse-icon {
   color: #f4d03f;
+  margin-left: auto;
+  transition: transform 0.3s ease;
+}
+
+.menu-group-name {
+  min-width: 0;
+}
+
+/* Bold colour chip in front of each group name */
+.menu-group-chip {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--g1), var(--g2));
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+.menu-group-chip i {
+  color: #fff;
+  font-size: 14px;
 }
 
 /* Nested sub-menu headers (e.g. Accounting > Setup) get a darker shade
@@ -1397,7 +1429,7 @@ body {
 .menu-item {
   display: flex;
   align-items: center;
-  padding: 12px 20px;
+  padding: 8px 16px 8px 22px;
   color: rgba(255, 255, 255, 0.9);
   text-decoration: none;
   transition: all 0.3s ease;
@@ -1406,28 +1438,68 @@ body {
 }
 
 .menu-item:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-left-color: #007bff;
+  background: rgba(255, 255, 255, 0.07);
+  border-left-color: var(--g1, #007bff);
   color: white;
   text-decoration: none;
 }
 
 .menu-item.active {
-  background: rgba(255, 255, 255, 0.15);
-  border-left-color: #007bff;
+  background: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--g1) 25%, transparent), transparent);
+  border-left-color: var(--g1, #007bff);
   color: white;
   font-weight: 600;
 }
 
+/* Item icon: rounded tile tinted with the group colour; fills on hover/active */
 .menu-item-icon {
-  width: 20px;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
   margin-right: 12px;
-  text-align: center;
-  font-size: 16px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--g1) 22%, transparent);
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .menu-item-icon i {
-  font-size: 16px;
+  font-size: 13px;
+  color: var(--g1);
+  transition: color 0.2s ease;
+}
+
+.menu-item:hover .menu-item-icon,
+.menu-item.active .menu-item-icon {
+  background: linear-gradient(135deg, var(--g1), var(--g2));
+}
+
+.menu-item:hover .menu-item-icon {
+  transform: scale(1.12) rotate(-6deg);
+}
+
+.menu-item.active .menu-item-icon {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--g1) 30%, transparent), 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.menu-item:hover .menu-item-icon i,
+.menu-item.active .menu-item-icon i {
+  color: #fff;
+}
+
+/* Sub-dropdown headers (e.g. Accounting > Setup) reuse the item tile, smaller */
+.menu-subsection > .menu-section-title .menu-item-icon {
+  width: 22px;
+  height: 22px;
+  margin-right: 0;
+}
+
+.menu-subsection > .menu-section-title .menu-item-icon i {
+  font-size: 11px;
 }
 
 .submenu {
@@ -1788,9 +1860,14 @@ body.phone-nav:not(.has-viewport) .help-btn {
   .sidebar,
   .main-content,
   .menu-item,
+  .menu-item-icon,
   .sidebar-toggle,
   .logout-btn {
     transition: none;
+  }
+
+  .menu-item:hover .menu-item-icon {
+    transform: none;
   }
 }
 

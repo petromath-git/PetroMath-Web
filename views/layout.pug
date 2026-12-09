@@ -172,61 +172,60 @@ html
         // Convert to sorted array by group_sequence
         - var sortedGroups = Object.values(allGroups).sort((a, b) => parseInt(a.group_sequence || 999) - parseInt(b.group_sequence || 999))
 
-        // // Icons now come from database - no helper function needed
+        // Each group gets its own colour + header icon (utils/menu-style.js,
+        // shared with the phone tile home). Item icons still come from the DB;
+        // items with none ('bi-circle' / empty) get a grid icon like on /m.
+        - var itemIcon = function (ic) { return (ic && ic !== 'bi-circle') ? ic : 'bi-grid' }
 
+        mixin groupTitle(code, name, gs)
+          .menu-section-title.collapsible-header(onclick=`toggleMenuSection('${code}')`)
+            span.menu-group-chip
+              i.bi(class=gs.icon)
+            span.menu-group-name= name
+            i.bi.bi-chevron-right.collapse-icon(id=`icon-${code}`)
+
+        mixin menuLink(m, extraStyle)
+          a.menu-item.submenu-item(href=m.url_path, class=(title === m.menu_name ? 'active' : ''), style=extraStyle)
+            span.menu-item-icon
+              i.bi(class=itemIcon(m.icon))
+            | #{m.menu_name}
 
         // Render all groups in database sequence order
         each group in sortedGroups
+          - var gs = menuStyle.groupStyle(group.group_name, group.group_code)
+          - var gVars = `--g1:${gs.g1};--g2:${gs.g2};`
           if group.menus.length > 0 && group.dropdowns.length === 0
             // Pure flat group — unchanged from the original standalone case
-            .menu-section
-              .menu-section-title.collapsible-header(onclick=`toggleMenuSection('${group.group_code}')`, style="cursor: pointer;")
-                i.bi.bi-chevron-right.collapse-icon(id=`icon-${group.group_code}`, style="margin-right: 8px; transition: transform 0.3s ease;")
-                | #{group.group_name}
+            .menu-section(style=gVars)
+              +groupTitle(group.group_code, group.group_name, gs)
               .menu-submenu(id=`submenu-${group.group_code}`, style="max-height: 0; overflow: hidden; transition: max-height 0.3s ease;")
                 each menu in group.menus
-                  a.menu-item.submenu-item(href=menu.url_path, class=(title === menu.menu_name ? 'active' : ''))
-                    span.menu-item-icon
-                      i.bi(class=menu.icon || 'bi-circle', style="font-size: 12px; margin-left: 4px;")
-                    | #{menu.menu_name}
+                  +menuLink(menu)
           else if group.menus.length === 0 && group.dropdowns.length === 1
             // Pure single-dropdown group — unchanged from the original dropdown case
             - var dd = group.dropdowns[0]
-            .menu-section
-              .menu-section-title.collapsible-header(onclick=`toggleMenuSection('${dd.parent.menu_code}')`, style="cursor: pointer;")
-                i.bi.bi-chevron-right.collapse-icon(id=`icon-${dd.parent.menu_code}`, style="margin-right: 8px; transition: transform 0.3s ease;")
-                | #{group.group_name}
+            .menu-section(style=gVars)
+              +groupTitle(dd.parent.menu_code, group.group_name, gs)
               .menu-submenu(id=`submenu-${dd.parent.menu_code}`, style="max-height: 0; overflow: hidden; transition: max-height 0.3s ease;")
                 each child in dd.children
-                  a.menu-item.submenu-item(href=child.url_path, class=(title === child.menu_name ? 'active' : ''))
-                    span.menu-item-icon
-                      i.bi(class=child.icon || 'bi-circle', style="font-size: 12px; margin-left: 4px;")
-                    | #{child.menu_name}
+                  +menuLink(child)
           else if group.menus.length > 0 || group.dropdowns.length > 0
             // Mixed group — flat items plus one or more nested sub-dropdowns
-            .menu-section
-              .menu-section-title.collapsible-header(onclick=`toggleMenuSection('${group.group_code}')`, style="cursor: pointer;")
-                i.bi.bi-chevron-right.collapse-icon(id=`icon-${group.group_code}`, style="margin-right: 8px; transition: transform 0.3s ease;")
-                | #{group.group_name}
+            .menu-section(style=gVars)
+              +groupTitle(group.group_code, group.group_name, gs)
               .menu-submenu(id=`submenu-${group.group_code}`, style="max-height: 0; overflow: hidden; transition: max-height 0.3s ease;")
                 each menu in group.menus
-                  a.menu-item.submenu-item(href=menu.url_path, class=(title === menu.menu_name ? 'active' : ''))
-                    span.menu-item-icon
-                      i.bi(class=menu.icon || 'bi-circle', style="font-size: 12px; margin-left: 4px;")
-                    | #{menu.menu_name}
+                  +menuLink(menu)
                 each dd in group.dropdowns
                   .menu-subsection
-                    .menu-section-title.collapsible-header(onclick=`toggleMenuSection('${dd.parent.menu_code}')`, style="cursor: pointer; padding-left: 32px; font-size: 11.5px;")
-                      i.bi.bi-chevron-right.collapse-icon(id=`icon-${dd.parent.menu_code}`, style="margin-right: 8px; transition: transform 0.3s ease; font-size: 11px;")
+                    .menu-section-title.collapsible-header(onclick=`toggleMenuSection('${dd.parent.menu_code}')`, style="padding-left: 32px; font-size: 11.5px;")
                       span.menu-item-icon
-                        i.bi(class=dd.parent.icon || 'bi-circle', style="font-size: 12px; margin-left: 4px;")
-                      | #{dd.parent.menu_name}
+                        i.bi(class=itemIcon(dd.parent.icon))
+                      span.menu-group-name= dd.parent.menu_name
+                      i.bi.bi-chevron-right.collapse-icon(id=`icon-${dd.parent.menu_code}`, style="font-size: 11px;")
                     .menu-submenu(id=`submenu-${dd.parent.menu_code}`, style="max-height: 0; overflow: hidden; transition: max-height 0.3s ease;")
                       each child in dd.children
-                        a.menu-item.submenu-item(href=child.url_path, class=(title === child.menu_name ? 'active' : ''), style="padding-left: 44px;")
-                          span.menu-item-icon
-                            i.bi(class=child.icon || 'bi-circle', style="font-size: 12px; margin-left: 4px;")
-                          | #{child.menu_name}
+                        +menuLink(child, "padding-left: 44px;")
 
       // Main Content Area
       .main-content#mainContent

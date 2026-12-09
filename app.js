@@ -367,6 +367,7 @@ app.set('view engine', 'pug');
 // which picks up changed templates.
 app.set('view cache', process.env.NODE_ENV !== 'development');
 app.locals.CACHE_BUST = Date.now();
+app.locals.menuStyle = require('./utils/menu-style');
 
 // Per-location debug logging middleware — sets res.locals.debugLogging based on m_location_config
 const _debugLoggingCache = new Map();
