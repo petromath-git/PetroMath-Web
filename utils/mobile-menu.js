@@ -5,17 +5,9 @@
 // (e.g. Transactions, Reports) are flattened into their group — a phone home
 // screen should be one level deep, not a tree.
 
-// Icon / tint per group, cycled by group order. Tints are light so the
-// coloured icon on top keeps contrast.
-const GROUP_TONES = [
-    { fg: '#8a4b00', bg: '#fdf0c4' },
-    { fg: '#1d4ed8', bg: '#dce7fd' },
-    { fg: '#5b2bc4', bg: '#e9e2fd' },
-    { fg: '#0f6b63', bg: '#cdf3ec' },
-    { fg: '#a8370b', bg: '#fde3cf' },
-    { fg: '#2f3b4c', bg: '#e2e7ee' },
-    { fg: '#3f4652', bg: '#eceef1' }
-];
+// Colour + header icon per group come from utils/menu-style.js, the same
+// source as the desktop sidebar, so a group looks the same on both.
+const { groupStyle } = require('./menu-style');
 
 const FALLBACK_ICON = 'bi-grid';
 
@@ -60,7 +52,7 @@ function buildMobileMenuGroups(menuDetails) {
     return Object.values(groups)
         .filter(g => g.items.length > 0)
         .sort((a, b) => a.sequence - b.sequence)
-        .map((g, i) => Object.assign(g, GROUP_TONES[i % GROUP_TONES.length]));
+        .map(g => Object.assign(g, groupStyle(g.name, g.code)));
 }
 
 // Phones get the tile home; tablets/desktops keep the existing landing page.
