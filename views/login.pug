@@ -9,6 +9,9 @@ block content
         nav { display: none !important; }
         footer { display: none !important; }
         .app-logo.app-logo-beta { background: linear-gradient(135deg, #4a90e2 0%, #6aa6ea 100%); border-color: rgba(74, 144, 226, 0.3); box-shadow: 0 8px 32px rgba(74, 144, 226, 0.25); }
+        .login-beta .login-btn { background: linear-gradient(45deg, #4a90e2, #6aa6ea) !important; color: #fff !important; }
+        .login-beta .login-btn:hover { background: linear-gradient(45deg, #357abd, #4a90e2) !important; box-shadow: 0 10px 30px rgba(74, 144, 226, 0.4) !important; color: #fff !important; }
+        .login-beta .form-control-lg:focus { border-color: #4a90e2; box-shadow: 0 0 0 0.15rem rgba(74, 144, 226, 0.25); }
         .password-field-wrapper { position: relative; }
         .password-field-wrapper #pw { padding-right: 2.75rem; }
         .password-toggle-btn {
@@ -25,7 +28,7 @@ block content
         .password-toggle-btn i { font-size: 0.9rem; }
         .password-toggle-btn:hover { color: #495057; }
     
-    div.login-container
+    div.login-container(class=(APP_VERSION === 'canary' ? 'login-beta' : undefined))
         div.container-fluid.h-100.d-flex.align-items-center.justify-content-center
             div.row.w-100.justify-content-center
                 div.col-11.col-sm-8.col-md-6.col-lg-4.col-xl-3
