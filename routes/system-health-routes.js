@@ -55,6 +55,26 @@ router.get('/api/metrics/history', [isLoginEnsured, isAdminOrSuperUser], functio
     systemHealthController.getMetricsHistory(req, res, next);
 });
 
+// "Got it" on the daily health report popup (layout.pug). A stale report (today's
+// check didn't run) is only dismissed for this session, so it shows again next login.
+router.post('/report/:id/seen', [isLoginEnsured], async function (req, res) {
+    if (req.user.Role !== 'SuperUser') return res.status(403).json({ success: false });
+    const HealthReportDao = require('../dao/system-health-report-dao');
+    const notice = require('../utils/health-report-notice');
+    try {
+        if (req.body && (req.body.stale === true || req.body.stale === '1')) {
+            req.session.healthStaleDismissed = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+        } else {
+            await HealthReportDao.markSeen(parseInt(req.params.id, 10), req.user.Person_id);
+        }
+        notice.invalidate(req.user.Person_id);
+        res.json({ success: true });
+    } catch (e) {
+        console.error('Health report seen error:', e);
+        res.status(500).json({ success: false });
+    }
+});
+
 // Future feature: System alerts configuration
 router.get('/api/alerts', [isLoginEnsured, isAdminOrSuperUser], function (req, res, next) {
     res.status(501).json({
