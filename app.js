@@ -582,6 +582,8 @@ app.use(require('./utils/trial-gate').trialGate);
 app.use(addDebugLogging);
 // Remote speed test requested for this user from /speedtest/results → res.locals.diagRequestId
 app.use(require('./utils/diag-request').diagRequestMiddleware);
+// Daily server health report popup for SuperUsers → res.locals.healthReport
+app.use(require('./utils/health-report-notice').healthReportNoticeMiddleware);
 
 app.use((req, res, next) => {
     res.locals.APP_VERSION = process.env.APP_VERSION || 'stable';

@@ -291,6 +291,9 @@ html
 
           block content
 
+          if healthReport
+            include partials/health-report-modal
+
     else
       // When user is not logged in, show original layout
       h1.text-center#petromath-heading PetroMath
