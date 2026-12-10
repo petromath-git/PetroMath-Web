@@ -10,7 +10,10 @@ logs, the nightly restart log and the system journal, then INSERTs one row.
 SuperUsers see the result as a popup in the app (utils/health-report-notice.js).
 
 DB access is `sudo -n mysql` (root over the local socket), so no password is
-stored or read here; only DB_NAME is taken from ~/petroMath/.env.
+stored or read here; only DB_NAME (and SERVER_PORT) is taken from the app's .env.
+
+Beta: HEALTH_PM2_APP=petromath-beta HEALTH_SKIP_BACKUPS=1 \
+      HEALTH_PUBLIC_URL=https://beta.petromath.co.in/login python3 .../daily-health-check.py
 
     --dry-run   print the report as JSON, don't write to the DB
 """
@@ -23,13 +26,14 @@ import sys
 from datetime import datetime, timedelta
 
 HOME = os.path.expanduser('~')
-APP_DIR = os.path.join(HOME, 'petroMath')
+# The checkout this script lives in (~/petroMath on prod, ~/petromath_prod_beta on beta)
+APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE_FILE = os.path.join(HOME, '.daily-health-check-state.json')
 HOURLY_LOG = os.path.join(HOME, 'backup/logs/mysql_hourly_backup.log')
 DAILY_LOG = os.path.join(HOME, 'backup/logs/mysql_backup.log')
 RESTART_LOG = os.path.join(HOME, 'restart.log')
-APP_ERROR_LOG = os.path.join(HOME, '.pm2/logs/petromath-error.log')
-PM2_APP = 'petromath'
+PM2_APP = os.environ.get('HEALTH_PM2_APP', 'petromath')  # beta: petromath-beta
+APP_ERROR_LOG = os.path.join(HOME, f'.pm2/logs/{PM2_APP}-error.log')
 PUBLIC_URL = os.environ.get('HEALTH_PUBLIC_URL', 'https://petromath.co.in/login')
 
 RANK = {'OK': 0, 'WARN': 1, 'FAIL': 2}
@@ -61,12 +65,34 @@ def env_value(key):
     return None
 
 
+_mysql_cmd = None
+
+
+def mysql_cmd(db):
+    """argv + env for the mysql client: root over the local socket (prod), else the
+    app's own DB login from .env via MYSQL_PWD (beta, where root needs a password).
+    The password goes in the environment only; it is never printed or logged."""
+    global _mysql_cmd
+    if _mysql_cmd is None:
+        env = dict(os.environ)
+        if subprocess.run(['sudo', '-n', 'mysql', '-N', '-e', 'SELECT 1', db],
+                          capture_output=True, text=True, timeout=20).returncode == 0:
+            _mysql_cmd = (['sudo', '-n', 'mysql', '-N', '-B', db], env)
+        else:
+            env['MYSQL_PWD'] = env_value('DB_PASSWORD') or ''
+            _mysql_cmd = (['mysql', '-N', '-B', '-h', env_value('DB_HOST') or '127.0.0.1',
+                           '-P', env_value('DB_PORT') or '3306', '-u', env_value('DB_USER') or '', db], env)
+    return _mysql_cmd
+
+
 def mysql(db, sql):
-    return run(f"sudo -n mysql -N -B {db} -e {sh_quote(sql)}")
-
-
-def sh_quote(s):
-    return "'" + s.replace("'", "'\"'\"'") + "'"
+    """Run SQL (via stdin), return (exit_code, stdout). Never raises."""
+    argv, env = mysql_cmd(db)
+    try:
+        p = subprocess.run(argv, input=sql, env=env, capture_output=True, text=True, timeout=30)
+        return p.returncode, (p.stdout if p.returncode == 0 else p.stderr).strip()
+    except Exception as e:
+        return 1, str(e)
 
 
 def sql_str(s):
@@ -185,6 +211,8 @@ def check_mysql(db):
 
 
 def check_backups():
+    if os.environ.get('HEALTH_SKIP_BACKUPS') == '1':  # beta: no backup jobs of its own
+        return
     hourly = last_log_time(HOURLY_LOG, 'Successfully uploaded')
     if not hourly:
         add('Half-hourly backup to S3', 'FAIL', 'no successful upload found', HOURLY_LOG)
@@ -312,9 +340,9 @@ def main():
     sql = ("INSERT INTO t_system_health_report (report_date, run_at, host, overall_status, summary, checks_json) VALUES ("
            f"{sql_str(f'{now:%Y-%m-%d}')}, {sql_str(f'{now:%Y-%m-%d %H:%M:%S}')}, {sql_str(socket.gethostname())},{sql_str(overall)}, {sql_str(summary)}, "
            f"{sql_str(json.dumps(checks))});")
-    p =subprocess.run(['sudo', '-n', 'mysql', db], input=sql, capture_output=True, text=True, timeout=30)
-    if p.returncode:
-        print(f'{datetime.now():%F %T} insert failed: {p.stderr.strip()}', file=sys.stderr)
+    code, out = mysql(db, sql)
+    if code:
+        print(f'{datetime.now():%F %T} insert failed: {out}', file=sys.stderr)
         sys.exit(1)
     with open(STATE_FILE, 'w') as f:
         json.dump(state, f)
