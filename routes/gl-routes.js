@@ -49,7 +49,7 @@ router.get('/api/ledgers/search', [isLoginEnsured, security.hasPermission('VIEW_
 // POST /gl/api/create-accounting
 // Body: { from_date, to_date, reprocess }
 // Runs Create Accounting wrapped in a gl_batch_requests record.
-router.post('/api/create-accounting', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/create-accounting', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const processedBy  = req.user.username || String(req.user.Person_id);
     const { from_date, to_date, reprocess } = req.body;
@@ -963,7 +963,7 @@ router.get('/journal', [isLoginEnsured, security.hasPermission('VIEW_GL_ACCOUNTI
 });
 
 // GET /gl/journal/new — blank form
-router.get('/journal/new', [isLoginEnsured, security.isAdmin()], function(req, res) {
+router.get('/journal/new', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], function(req, res) {
     const today = new Date().toISOString().substring(0, 10);
     res.render('gl-journal-form', {
         title:        'New Manual Journal',
@@ -1028,7 +1028,7 @@ router.get('/journal/:id', [isLoginEnsured, security.hasPermission('VIEW_GL_ACCO
 });
 
 // POST /gl/api/journal — save new journal
-router.post('/api/journal', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/journal', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const postedBy     = req.user.username || String(req.user.Person_id);
     const { voucher_type, voucher_date, narration, lines } = req.body;
@@ -1084,7 +1084,7 @@ router.post('/api/journal', [isLoginEnsured, security.isAdmin()], async function
 });
 
 // POST /gl/api/journal/:id/reverse — create reversal voucher
-router.post('/api/journal/:id/reverse', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/journal/:id/reverse', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const postedBy     = req.user.username || String(req.user.Person_id);
     const voucherId    = parseInt(req.params.id);
@@ -1155,7 +1155,7 @@ router.get('/ledger-groups', [isLoginEnsured, security.hasPermission('VIEW_GL_AC
     res.redirect('/gl/ledgers#tab-groups');
 });
 
-router.post('/api/ledger-groups', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/ledger-groups', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const { group_name, group_nature } = req.body;
     const NATURES = ['ASSETS', 'LIABILITIES', 'INCOME', 'EXPENSES'];
@@ -1178,7 +1178,7 @@ router.post('/api/ledger-groups', [isLoginEnsured, security.isAdmin()], async fu
     }
 });
 
-router.put('/api/ledger-groups/:id', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.put('/api/ledger-groups/:id', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const groupId = parseInt(req.params.id);
     const { group_name, group_nature } = req.body;
@@ -1196,7 +1196,7 @@ router.put('/api/ledger-groups/:id', [isLoginEnsured, security.isAdmin()], async
     }
 });
 
-router.delete('/api/ledger-groups/:id', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.delete('/api/ledger-groups/:id', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const groupId = parseInt(req.params.id);
     try {
@@ -1551,7 +1551,8 @@ router.get('/accounting-setup', [isLoginEnsured, security.hasPermission('VIEW_GL
             config:   require('../config/app-config').APP_CONFIGS,
             plan,
             stockRows,
-            canEdit:  require('../config/app-config').APP_CONFIGS.adminRoles.includes(req.user.Role),
+            canEdit:  require('../config/app-config').APP_CONFIGS.adminRoles.includes(req.user.Role)
+                      || await security.userHasPermission(req.user, 'MANAGE_GL_ACCOUNTING'),
             messages: req.flash()
         });
     } catch (err) {
@@ -1561,7 +1562,7 @@ router.get('/accounting-setup', [isLoginEnsured, security.hasPermission('VIEW_GL
     }
 });
 
-router.post('/api/accounting-setup/apply', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/accounting-setup/apply', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const user = req.user.username || String(req.user.Person_id);
     try {
         const plan = await glAccountingSetupService.applyPlan(req.user.location_code, user);
@@ -1572,7 +1573,7 @@ router.post('/api/accounting-setup/apply', [isLoginEnsured, security.isAdmin()],
     }
 });
 
-router.post('/api/accounting-setup/stock', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/accounting-setup/stock', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const user = req.user.username || String(req.user.Person_id);
     const rows = Array.isArray(req.body.rows) ? req.body.rows : [];
     if (!rows.length) return res.status(400).json({ success: false, error: 'Select at least one product' });
@@ -1720,7 +1721,7 @@ router.get('/financial-years', [isLoginEnsured, security.hasPermission('VIEW_GL_
     }
 });
 
-router.post('/api/financial-years', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/financial-years', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const user = req.user.username || String(req.user.Person_id);
     const { fy_name, start_date, end_date } = req.body;
@@ -1770,7 +1771,7 @@ router.post('/api/financial-years', [isLoginEnsured, security.isAdmin()], async 
     }
 });
 
-router.post('/api/financial-years/:id/set-current', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/financial-years/:id/set-current', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const fyId = parseInt(req.params.id);
     const t = await db.sequelize.transaction();
@@ -1797,7 +1798,7 @@ router.post('/api/financial-years/:id/set-current', [isLoginEnsured, security.is
     }
 });
 
-router.get('/api/financial-years/:id/stock-carry-forward', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.get('/api/financial-years/:id/stock-carry-forward', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     try {
         const plan = await glAccountingSetupService.buildStockCarryForward(req.user.location_code, parseInt(req.params.id));
         if (!plan) return res.status(404).json({ success: false, error: 'Financial year not found' });
@@ -1808,7 +1809,7 @@ router.get('/api/financial-years/:id/stock-carry-forward', [isLoginEnsured, secu
     }
 });
 
-router.post('/api/financial-years/:id/stock-carry-forward', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/financial-years/:id/stock-carry-forward', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const user = req.user.username || String(req.user.Person_id);
     try {
         const result = await glAccountingSetupService.saveStockCarryForward(req.user.location_code, parseInt(req.params.id), user);
@@ -1820,7 +1821,7 @@ router.post('/api/financial-years/:id/stock-carry-forward', [isLoginEnsured, sec
     }
 });
 
-router.post('/api/financial-years/:id/close', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/financial-years/:id/close', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const fyId = parseInt(req.params.id);
     const user = req.user.username || String(req.user.Person_id);
@@ -1845,7 +1846,7 @@ router.post('/api/financial-years/:id/close', [isLoginEnsured, security.isAdmin(
     }
 });
 
-router.post('/api/financial-years/:id/reopen', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/financial-years/:id/reopen', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const fyId = parseInt(req.params.id);
     const user = req.user.username || String(req.user.Person_id);
@@ -1870,7 +1871,7 @@ router.post('/api/financial-years/:id/reopen', [isLoginEnsured, security.isAdmin
     }
 });
 
-router.delete('/api/financial-years/:id', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.delete('/api/financial-years/:id', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const fyId = parseInt(req.params.id);
 
@@ -1894,7 +1895,7 @@ router.delete('/api/financial-years/:id', [isLoginEnsured, security.isAdmin()], 
     }
 });
 
-router.post('/api/ledger', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/ledger', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const { ledger_name, group_id } = req.body;
     if (!ledger_name || !group_id) return res.status(400).json({ success: false, error: 'ledger_name and group_id are required' });
@@ -1915,7 +1916,7 @@ router.post('/api/ledger', [isLoginEnsured, security.isAdmin()], async function(
     }
 });
 
-router.put('/api/ledger/:id', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.put('/api/ledger/:id', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const ledgerId = parseInt(req.params.id);
     const { ledger_name, group_id, active_flag, tally_ledger_name } = req.body;
@@ -2014,7 +2015,7 @@ router.get('/static-ledger-map', [isLoginEnsured, security.hasPermission('VIEW_G
     }
 });
 
-router.put('/api/static-ledger-map/:id', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.put('/api/static-ledger-map/:id', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const mapId = parseInt(req.params.id);
     const { treatment, gl_ledger_id, skip_reason } = req.body;
@@ -2100,7 +2101,7 @@ router.get('/correction-queue', [isLoginEnsured, security.hasPermission('VIEW_GL
     }
 });
 
-router.post('/api/correction-queue/reprocess', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/correction-queue/reprocess', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const user = req.user.username || String(req.user.Person_id);
     const { queue_ids } = req.body;
@@ -2197,11 +2198,11 @@ async function getActiveTallyBatchSummary(locationCode) {
     };
 }
 
-router.get('/tally-import', [isLoginEnsured, security.isAdmin()], function(req, res) {
+router.get('/tally-import', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], function(req, res) {
     res.redirect('/gl/ledgers#tab-tally');
 });
 
-router.post('/tally-import/parse', [isLoginEnsured, security.isAdmin()], upload.single('tally_file'), async function(req, res) {
+router.post('/tally-import/parse', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], upload.single('tally_file'), async function(req, res) {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
     const locationCode = req.user.location_code;
@@ -2299,7 +2300,7 @@ router.post('/tally-import/parse', [isLoginEnsured, security.isAdmin()], upload.
 });
 
 // GET /gl/tally-import/batch/active — resume the location's in-progress import, if any
-router.get('/tally-import/batch/active', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.get('/tally-import/batch/active', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     try {
         const [batch] = await db.sequelize.query(`
@@ -2325,7 +2326,7 @@ router.get('/tally-import/batch/active', [isLoginEnsured, security.isAdmin()], a
 });
 
 // POST /gl/tally-import/row/:row_id — autosave a single row's match as the admin works
-router.post('/tally-import/row/:row_id', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/tally-import/row/:row_id', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const user = req.user.username || String(req.user.Person_id);
     const rowId = parseInt(req.params.row_id);
@@ -2357,7 +2358,7 @@ router.post('/tally-import/row/:row_id', [isLoginEnsured, security.isAdmin()], a
 });
 
 // POST /gl/tally-import/discard — abandon the location's in-progress import (wrong file uploaded, etc.)
-router.post('/tally-import/discard', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/tally-import/discard', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const user = req.user.username || String(req.user.Person_id);
     try {
@@ -2372,7 +2373,7 @@ router.post('/tally-import/discard', [isLoginEnsured, security.isAdmin()], async
     }
 });
 
-router.post('/tally-import/save', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/tally-import/save', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const user = req.user.username || String(req.user.Person_id);
     const { mappings } = req.body; // [{ row_id, ledger_id, tally_name }]
@@ -2423,7 +2424,7 @@ router.post('/tally-import/save', [isLoginEnsured, security.isAdmin()], async fu
 });
 
 // POST /gl/tally-import/create — create a new GL ledger from an unmatched Tally name
-router.post('/tally-import/create', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/tally-import/create', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const user = req.user.username || String(req.user.Person_id);
     const { tally_name, group_id } = req.body;
@@ -2566,7 +2567,7 @@ async function deleteAccounting(locationCode, fromDate, toDate, includeManual) {
 
 // GET /gl/api/delete-accounting/preview?from_date=&to_date=&include_manual=0|1
 // Omit from_date/to_date for a full-location count (used by the "wipe everything" preview).
-router.get('/api/delete-accounting/preview', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.get('/api/delete-accounting/preview', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const { from_date, to_date, include_manual } = req.query;
     try {
@@ -2579,7 +2580,7 @@ router.get('/api/delete-accounting/preview', [isLoginEnsured, security.isAdmin()
 });
 
 // POST /gl/api/delete-accounting — hard-delete events + journals for a date range
-router.post('/api/delete-accounting', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/delete-accounting', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const { from_date, to_date, include_manual, confirm } = req.body;
 
@@ -2597,7 +2598,7 @@ router.post('/api/delete-accounting', [isLoginEnsured, security.isAdmin()], asyn
 });
 
 // POST /gl/api/wipe-accounting — hard-delete ALL events + journals for this location
-router.post('/api/wipe-accounting', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/wipe-accounting', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const { include_manual, confirm_location } = req.body;
 
@@ -2696,7 +2697,7 @@ router.get('/api/event-summary', [isLoginEnsured, security.hasPermission('VIEW_G
 });
 
 // POST /gl/api/retry-event/:id — reset a single ERROR event back to UNPROCESSED
-router.post('/api/retry-event/:id', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/retry-event/:id', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const eventId = parseInt(req.params.id);
 
@@ -2723,7 +2724,7 @@ router.post('/api/retry-event/:id', [isLoginEnsured, security.isAdmin()], async 
 });
 
 // POST /gl/api/retry-events — bulk reset ERROR events back to UNPROCESSED
-router.post('/api/retry-events', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/retry-events', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const { event_ids } = req.body;
 
@@ -2760,7 +2761,7 @@ router.post('/api/retry-events', [isLoginEnsured, security.isAdmin()], async fun
 });
 
 // POST /gl/api/generate-events — backfill missing events wrapped in a batch request record
-router.post('/api/generate-events', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/generate-events', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode = req.user.location_code;
     const createdBy    = req.user.username || String(req.user.Person_id);
     const { from_date, to_date } = req.body;
@@ -3172,7 +3173,7 @@ router.get('/api/tally-export/preview', [isLoginEnsured, security.hasPermission(
 // Body: { from_date, to_date, include_exported, exclude_masters }
 // exclude_masters only takes effect when ALLOW_TALLY_EXCLUDE_MASTERS is Y for this location.
 // Returns XML file as download; marks vouchers as is_exported='Y'.
-router.post('/api/tally-export', [isLoginEnsured, security.isAdmin()], async function(req, res) {
+router.post('/api/tally-export', [isLoginEnsured, security.isAdminOrPermission('MANAGE_GL_ACCOUNTING')], async function(req, res) {
     const locationCode   = req.user.location_code;
     const exportedBy     = req.user.username || String(req.user.Person_id);
     const { from_date, to_date, include_exported, exclude_masters } = req.body;
