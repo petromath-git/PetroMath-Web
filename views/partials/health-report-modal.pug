@@ -1,0 +1,58 @@
+//- Daily server health report popup (SuperUsers). Data: res.locals.healthReport,
+//- set by utils/health-report-notice.js. Shown once per report until "Got it".
+- const hr = healthReport
+- const badge = { OK: 'success', WARN: 'warning', FAIL: 'danger' }
+- const label = { OK: 'All good', WARN: 'Needs a look', FAIL: 'Problem' }
+- const bad = hr.checks.filter(c => c.status !== 'OK')
+- const good = hr.checks.filter(c => c.status === 'OK')
+#healthReportModal.modal.fade(tabindex="-1" role="dialog" data-backdrop="static" aria-labelledby="healthReportTitle")
+  .modal-dialog.modal-lg.modal-dialog-scrollable(role="document")
+    .modal-content
+      .modal-header
+        h5#healthReportTitle.modal-title
+          | Server health check&nbsp;
+          span(class=`badge badge-${badge[hr.overall_status] || 'secondary'}`) #{hr.stale ? 'Check did not run' : (label[hr.overall_status] || hr.overall_status)}
+        small.text-muted.ml-auto.align-self-center #{hr.run_at} · #{hr.host}
+      .modal-body
+        if hr.stale
+          .alert.alert-danger.py-2
+            | Today's 07:00 health check has not run. This is the last report (#{hr.run_at}).
+            | Check the crontab on the server.
+        if bad.length
+          table.table.table-sm.mb-3
+            each c in bad
+              tr(class=c.status === 'FAIL' ? 'table-danger' : 'table-warning')
+                td.font-weight-bold(style="width:38%") #{c.name}
+                td
+                  div #{c.value}
+                  if c.note
+                    small.text-muted #{c.note}
+        else if !hr.stale
+          p.text-success.mb-3 Everything checked out.
+        details(open=!bad.length)
+          summary.text-muted(style="cursor:pointer") #{good.length} checks OK
+          table.table.table-sm.mt-2.mb-0
+            each c in good
+              tr
+                td(style="width:38%") #{c.name}
+                td
+                  div #{c.value}
+                  if c.note
+                    small.text-muted #{c.note}
+      .modal-footer
+        a.btn.btn-link.mr-auto(href="/system-health/dashboard") Live dashboard
+        button#healthReportOk.btn.btn-primary(type="button") Got it
+script.
+  (function () {
+    var id = !{JSON.stringify(hr.report_id)}, stale = !{JSON.stringify(!!hr.stale)};
+    $(function () {
+      $('#healthReportModal').modal('show');
+      $('#healthReportOk').on('click', function () {
+        $('#healthReportModal').modal('hide');
+        fetch('/system-health/report/' + id + '/seen', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stale: stale })
+        }).catch(function () {});
+      });
+    });
+  })();
