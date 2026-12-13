@@ -17,6 +17,7 @@ Beta: HEALTH_PM2_APP=petromath-beta HEALTH_SKIP_BACKUPS=1 \
 
     --dry-run   print the report as JSON, don't write to the DB
 """
+import gzip
 import json
 import os
 import re
@@ -100,9 +101,20 @@ def sql_str(s):
 
 
 def last_log_time(path, pattern):
-    """Timestamp of the last '[Thu Dec 10 11:30:36 IST 2026] ...pattern...' line."""
+    """Timestamp of the last '[Thu Dec 10 11:30:36 IST 2026] ...pattern...' line.
+    logrotate empties the live log weekly (Sunday 00:00), so fall back to the
+    newest rotated copy (path.1 or path.1.gz) when the live one has no match."""
+    for candidate in (path, path + '.1', path + '.1.gz'):
+        dt = _last_log_time_in(candidate, pattern)
+        if dt:
+            return dt
+    return None
+
+
+def _last_log_time_in(path, pattern):
     try:
-        with open(path, errors='replace') as f:
+        opener = gzip.open if path.endswith('.gz') else open
+        with opener(path, 'rt', errors='replace') as f:
             lines = f.readlines()[-400:]
     except OSError:
         return None
