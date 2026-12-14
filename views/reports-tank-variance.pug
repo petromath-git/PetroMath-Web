@@ -76,24 +76,16 @@ block content
                                 th.text-right Variance (L)
                                 th.text-right Variance %
                         tbody
-                            - var totalOpening = 0
                             - var totalReceipts = 0
                             - var totalGrossSales = 0
                             - var totalTesting = 0
                             - var totalSales = 0
-                            - var totalExpected = 0
-                            - var totalActual = 0
-                            - var totalVariance = 0
                             - var hasGapWarning = false
                             each row in groupedByTank[tankCode]
-                                - totalOpening += row.opening_liters || 0
                                 - totalReceipts += row.receipts_liters || 0
                                 - totalGrossSales += row.gross_sales_liters || 0
                                 - totalTesting += row.testing_liters || 0
                                 - totalSales += row.sales_liters || 0
-                                - totalExpected += row.expected_liters || 0
-                                - totalActual += row.actual_liters || 0
-                                - totalVariance += row.variance_liters || 0
                                 - if (row.gap_warning) hasGapWarning = true
                                 tr(class=(row.gap_warning ? 'table-secondary' : (Math.abs(row.variance_liters) >= 100 ? 'table-warning' : '')))
                                     td.m-title
@@ -117,22 +109,18 @@ block content
                                             = Number(row.variance_pct).toFixed(2) + '%'
                                         else
                                             | -
+                        //- Only flow columns (receipts, sales, testing) add up across days.
+                        //- Opening/Expected/Actual are stock levels and Variance is shown per
+                        //- dip row, so their totals are left blank (tkt #527).
                         tfoot.bg-light
                             tr.font-weight-bold
                                 td.m-title(colspan='4') Total
-                                td.text-right(data-label='Opening (L)')= totalOpening.toFixed(2)
+                                td.m-hide
                                 td.text-right.text-success(data-label='Receipts (L)')= totalReceipts.toFixed(2)
                                 td.text-right(data-label='Gross Sales (L)')= totalGrossSales.toFixed(2)
                                 td.text-right.text-info(data-label='Testing (L)')= totalTesting.toFixed(2)
                                 td.text-right.text-danger(data-label='Net Sales (L)')= totalSales.toFixed(2)
-                                td.text-right(data-label='Expected (L)')= totalExpected.toFixed(2)
-                                td.text-right(data-label='Actual (L)')= totalActual.toFixed(2)
-                                td.text-right(data-label='Variance (L)')= totalVariance.toFixed(2)
-                                td.text-right(data-label='Variance %')
-                                    if totalSales > 0
-                                        = ((totalVariance / totalSales) * 100).toFixed(2) + '%'
-                                    else
-                                        | -
+                                td.m-hide(colspan='4')
             - var anyGapWarning = varianceRows.some(r => r.gap_warning)
             if anyGapWarning
                 .alert.alert-warning.mt-3.small
