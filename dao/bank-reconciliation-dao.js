@@ -3,6 +3,24 @@ const Sequelize = db.Sequelize;
 const { debugLog } = require('../utils/debug-logger');
 const DigitalReconMatchDao = require('./digital-recon-match-dao');
 
+// Ledger suggestion helpers (shared by getSuggestedLedger and learnFromSuggestion;
+// views/bank-statement.pug extractPatternKey mirrors them for "similar rows").
+//
+// IOB BillDesk autopays carry the biller in a 14-char code: TNEB00000TND01, BSNL00000NAT5C,
+// VODA00000NAT96. The generic "drop 10+ char IDs" rule deleted it, so every autopay looked
+// like "BDESK AUTOPAY" and got the most-used autopay ledger (EB bills posted to TELEPHONE).
+// Keep the 4-letter biller; drop the per-payment "NET@123456" reference.
+const normalizeBankDesc = (desc) => desc
+    .replace(/\b([A-Z]{4})0{5}[A-Z0-9]{5}\b/g, '$1')
+    .replace(/\bNET@\d+/g, ' ');
+
+// Words that say how money moved, not who was paid. A match on these alone must not
+// pick a ledger.
+const GENERIC_BANK_WORDS = new Set([
+    'BDESK', 'AUTOPAY', 'BBPS', 'BILD', 'NET', 'IBC', 'NBC', 'IMPS', 'NEFT', 'RTGS', 'UPI', 'IFT', 'P2A', 'TPSL'
+]);
+const isGenericOnly = (text) => text.split(' ').filter(Boolean).every(w => GENERIC_BANK_WORDS.has(w));
+
 module.exports = {
     
 /**
@@ -641,7 +659,7 @@ getUploadHistory: async (locationCode, bankId = null, limit = 10) => {
 
 getSuggestedLedger: async (bankId, description, entryType) => {
 
-    const cleanDesc = description.toUpperCase().trim();
+    const cleanDesc = normalizeBankDesc(description.toUpperCase().trim());
 
     // ============ PHASE 1: Check Learned Pattern Cache ============
 
@@ -683,7 +701,7 @@ getSuggestedLedger: async (bankId, description, entryType) => {
         }
     }
 
-    if (patternKey) {
+    if (patternKey && !isGenericOnly(patternKey)) {
 
         const cacheQuery = `
             SELECT 
@@ -723,7 +741,7 @@ getSuggestedLedger: async (bankId, description, entryType) => {
         !/^[A-Z]{1}$/.test(word)
     );
 
-    const phrases = [];
+    let phrases = [];
     for (let i = 0; i < words.length; i++) {
         if (words[i] && words[i].length >= 2) {
             if (words[i].length >= 3) {
@@ -736,6 +754,15 @@ getSuggestedLedger: async (bankId, description, entryType) => {
                 }
             }
         }
+    }
+
+    // A phrase made only of generic words ("BDESK AUTOPAY", "IBC IMPS") matches every
+    // payment of that kind, so it can't tell which ledger this one belongs to.
+    const hadPhrases = phrases.length > 0;
+    phrases = phrases.filter(p => !isGenericOnly(p));
+    if (hadPhrases && phrases.length === 0) {
+        await debugLog(null, `[NO SUGGESTION] only generic words in: ${cleanDesc}`);
+        return null;
     }
 
     // ================= STRUCTURAL PHRASE FALLBACK =================
@@ -766,15 +793,19 @@ getSuggestedLedger: async (bankId, description, entryType) => {
         phraseReplacements[`phrase${idx}`] = `%${phrase}%`;
     });
 
-    const longestPhrase = phrases.sort((a, b) => b.length - a.length)[0];
-    phraseReplacements.longestPhrase = longestPhrase;
+    // Score each past row by the longest phrase it actually contains, so a ledger whose
+    // rows match "AUTOPAY TNEB" beats one whose rows only share a short word, however
+    // often that one was used. (Before, match_length was the same for every row.)
+    const matchScore = `GREATEST(0, ${phrases.map((p, idx) =>
+        `CASE WHEN UPPER(remarks) LIKE :phrase${idx} THEN ${p.length} ELSE 0 END`
+    ).join(', ')})`;
 
     const historicalQuery = `
-        SELECT 
+        SELECT
             ledger_name,
             COUNT(*) as usage_count,
             MAX(trans_date) as last_used,
-            LENGTH(:longestPhrase) as match_length
+            MAX(${matchScore}) as match_length
         FROM t_bank_transaction
         WHERE bank_id = :bankId
             AND ledger_name IS NOT NULL
@@ -841,7 +872,7 @@ getSuggestedLedger: async (bankId, description, entryType) => {
 
 learnFromSuggestion: async (bankId, description, ledgerName, entryType) => {
 
-    const cleanDesc = description.toUpperCase().trim();
+    const cleanDesc = normalizeBankDesc(description.toUpperCase().trim());
 
     const extractPatternKey = (desc) => {
         let normalized = desc
@@ -874,8 +905,8 @@ learnFromSuggestion: async (bankId, description, ledgerName, entryType) => {
         }
     }
 
-    if (!patternKey) {
-        return; // Still nothing meaningful
+    if (!patternKey || isGenericOnly(patternKey)) {
+        return; // Nothing meaningful, or only generic words that would map every payment to one ledger
     }
 
     try {
