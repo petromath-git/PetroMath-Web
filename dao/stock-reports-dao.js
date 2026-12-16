@@ -444,7 +444,41 @@ getTankVarianceInputs: async (locationCode, fromDate, toDate) => {
             }
         );
 
-        const allDipIds = [...new Set([...currentDips, ...previousDips].map(d => d.tdip_id))];
+        // First dip after the range closes the last day's period (e.g. the
+        // 1st 5 AM dip closes the 31st), so each tank needs one dip beyond toDate.
+        const nextDips = await db.sequelize.query(
+            `SELECT td.tdip_id,
+                    td.tank_id,
+                    DATE_FORMAT(td.dip_date, '%Y-%m-%d') AS dip_date,
+                    TIME_FORMAT(td.dip_time, '%H:%i:%s') AS dip_time,
+                    td.dip_reading
+             FROM t_tank_dip td
+             INNER JOIN (
+                 SELECT tank_id,
+                        MIN(CONCAT(DATE(dip_date), ' ', TIME(dip_time))) AS min_ts
+                 FROM t_tank_dip
+                 WHERE location_code = :locationCode
+                   AND DATE(dip_date) > :toDate
+                 GROUP BY tank_id
+             ) nxt
+             ON nxt.tank_id = td.tank_id
+             AND CONCAT(DATE(td.dip_date), ' ', TIME(td.dip_time)) = nxt.min_ts
+             WHERE td.location_code = :locationCode`,
+            {
+                replacements: { locationCode, toDate },
+                type: Sequelize.QueryTypes.SELECT
+            }
+        );
+
+        const allDips = [...previousDips, ...currentDips, ...nextDips];
+
+        // Receipts and testing must cover every dip period, including the parts
+        // that start before fromDate or end after toDate.
+        const dipDates = allDips.map(d => d.dip_date).sort();
+        const flowFrom = dipDates.length ? dipDates[0] : fromDate;
+        const flowTo = dipDates.length ? dipDates[dipDates.length - 1] : toDate;
+
+        const allDipIds = [...new Set(allDips.map(d => d.tdip_id))];
         let pumpReadings = [];
         if (allDipIds.length > 0) {
             pumpReadings = await db.sequelize.query(
@@ -466,10 +500,10 @@ getTankVarianceInputs: async (locationCode, fromDate, toDate) => {
              FROM t_tank_stk_rcpt_dtl dtl
              INNER JOIN t_tank_stk_rcpt rcpt ON rcpt.ttank_id = dtl.ttank_id
              WHERE rcpt.location_code = :locationCode
-               AND DATE(rcpt.decant_date) BETWEEN :fromDate AND :toDate
+               AND DATE(rcpt.decant_date) BETWEEN :flowFrom AND :flowTo
              GROUP BY dtl.tank_id, DATE(rcpt.decant_date), rcpt.decant_time`,
             {
-                replacements: { locationCode, fromDate, toDate },
+                replacements: { locationCode, flowFrom, flowTo },
                 type: Sequelize.QueryTypes.SELECT
             }
         );
@@ -488,7 +522,7 @@ getTankVarianceInputs: async (locationCode, fromDate, toDate) => {
                 AND mpt.location_code = tc.location_code
                 AND DATE(tc.closing_date) BETWEEN mpt.effective_start_date AND mpt.effective_end_date
              WHERE tc.location_code = :locationCode
-               AND DATE(tc.closing_date) BETWEEN :fromDate AND :toDate
+               AND DATE(tc.closing_date) BETWEEN :flowFrom AND :flowTo
                AND COALESCE(tr.testing, 0) > 0
              GROUP BY mpt.tank_id,
                       CONCAT(
@@ -497,7 +531,7 @@ getTankVarianceInputs: async (locationCode, fromDate, toDate) => {
                         TIME_FORMAT(COALESCE(tc.close_reading_time, '00:00:00'), '%H:%i:%s')
                       )`,
             {
-                replacements: { locationCode, fromDate, toDate },
+                replacements: { locationCode, flowFrom, flowTo },
                 type: Sequelize.QueryTypes.SELECT
             }
         );
@@ -507,6 +541,7 @@ getTankVarianceInputs: async (locationCode, fromDate, toDate) => {
             dipChartLines,
             currentDips,
             previousDips,
+            nextDips,
             pumpReadings,
             receipts,
             testings
