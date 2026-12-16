@@ -1,6 +1,7 @@
 extends layout
 include mixins/report-filters-mobile
 include mixins/report-cards-mobile
+include mixins/deposit-summary
 
 block content
     form.report-filters(method='POST' action='/reports-credit-ledger')
@@ -147,6 +148,8 @@ block content
                                         td.text-right.font-weight-bold= displayBalance(closingbalance)
                                         if showBalance
                                             td &nbsp;
+                        if(cidparam != -1)
+                            +depositSummary(depositInfo, closingbalance, formattedToDate)
                         div.col-12.text-right E &amp; OE
                         div.col-12.text-center Any discrepencies in this report should be reported to the management within 2 days of the report being generated.                
         else

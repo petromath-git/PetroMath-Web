@@ -17,6 +17,8 @@ module.exports = function(sequelize, DataTypes) {
         gst: DataTypes.STRING,
         short_name: DataTypes.STRING,
         remittance_bank_id: DataTypes.INTEGER,
+        // Set on a security-deposit ledger: the customer it holds the deposit of (#515)
+        deposit_of_creditlist_id: DataTypes.INTEGER,
         Opening_Balance: DataTypes.DECIMAL,
         created_by: DataTypes.STRING,
         updated_by: DataTypes.STRING,
