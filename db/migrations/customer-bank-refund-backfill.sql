@@ -10,6 +10,9 @@
 -- Re-runnable: skips bank lines that already have one.
 -- GL ignores these rows (BANK_TXN already posts the refund).
 -- Digital vendors (card_flag = 'Y') are excluded.
+-- Only bank lines from 01-Apr-2026 (FY 2026-27). Earlier ones stay as they are.
+-- Delete hand-made duplicates FIRST: adj 489 (SFS PROMPT ROADWAYS 25,700) and
+-- 556 (MC2 SARATHA SCHOOL 1,00,000) already cover bank lines 63897 / 65669.
 -- ============================================================================
 
 -- 1. Preview: what will be created
@@ -29,7 +32,8 @@ FROM (
 JOIN t_bank_transaction tbt ON tbt.t_bank_id = x.t_bank_id
 JOIN m_bank mb              ON mb.bank_id = tbt.bank_id AND COALESCE(mb.is_oil_company, 'N') <> 'Y'
 JOIN m_credit_list mcl      ON mcl.creditlist_id = x.creditlist_id AND COALESCE(mcl.card_flag, 'N') <> 'Y'
-WHERE NOT EXISTS (SELECT 1 FROM t_adjustments a WHERE a.source_table = 'BANK_TXN' AND a.source_id = x.t_bank_id)
+WHERE tbt.trans_date >= '2026-04-01'   -- FY 2026-27 onwards only
+  AND NOT EXISTS (SELECT 1 FROM t_adjustments a WHERE a.source_table = 'BANK_TXN' AND a.source_id = x.t_bank_id)
 ORDER BY mb.location_code, tbt.trans_date;
 
 -- 2. Create
@@ -57,7 +61,8 @@ FROM (
 JOIN t_bank_transaction tbt ON tbt.t_bank_id = x.t_bank_id
 JOIN m_bank mb              ON mb.bank_id = tbt.bank_id AND COALESCE(mb.is_oil_company, 'N') <> 'Y'
 JOIN m_credit_list mcl      ON mcl.creditlist_id = x.creditlist_id AND COALESCE(mcl.card_flag, 'N') <> 'Y'
-WHERE NOT EXISTS (SELECT 1 FROM t_adjustments a WHERE a.source_table = 'BANK_TXN' AND a.source_id = x.t_bank_id);
+WHERE tbt.trans_date >= '2026-04-01'   -- FY 2026-27 onwards only
+  AND NOT EXISTS (SELECT 1 FROM t_adjustments a WHERE a.source_table = 'BANK_TXN' AND a.source_id = x.t_bank_id);
 
 -- 3. Check
 SELECT location_code, COUNT(*) AS rows_made, SUM(debit_amount) AS total
