@@ -63,7 +63,7 @@ block content
                         thead.thead-light
                             tr
                                 th Date
-                                th Time
+                                th Period (dip to dip)
                                 th Tank
                                 th Product
                                 th.text-right Opening (L)
@@ -92,7 +92,7 @@ block content
                                         = row.date_display
                                         if row.gap_warning
                                             span.ml-1(title=`Previous reading was ${row.gap_days} days ago`) ⚠
-                                    td(data-label='Time')= row.time
+                                    td.text-nowrap(data-label='Period')= row.period_display
                                     td.m-hide= row.tank_code
                                     td(data-label='Product')= row.product_code
                                     td.text-right(data-label='Opening (L)')= Number(row.opening_liters || 0).toFixed(2)
