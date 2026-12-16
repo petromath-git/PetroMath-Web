@@ -242,6 +242,7 @@ function parseHdfc(pages) {
 // appear between transactions and are ignored there.
 // Dates come as DD/MM/YYYY (internet banking) or "26 Oct 2026" (YONO export);
 // both are emitted as DD/MM/YYYY.
+// The corporate "Account Statement Report" layout goes to parseSbiReport.
 const MONTHS = { JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06',
                  JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12' };
 
@@ -252,8 +253,61 @@ function sbiDate(s) {
     return mm ? `${m[1].padStart(2, '0')}/${mm}/${m[3]}` : null;
 }
 
+// SBI corporate "Account Statement Report" (e.g. EDFC dealer finance, AACBE,
+// tkt #535). Columns: Txn Date | Value Date | Amount | Balance | narration…
+// A trailing '-' marks a debit amount or a negative (overdrawn) balance.
+// There is no opening balance, so it is worked back from the first row, and
+// every later row must move the balance by its amount. Narration lines that
+// wrap (e.g. "INDIAN OIL CORPORATION") follow on their own line.
+const SBI_REPORT_AMOUNT_RE = /^[\d,]+\.\d{2}-?$/;
+
+function sbiReportNumber(s) {
+    const neg = s.endsWith('-');
+    const n = toNumber(s.replace(/-$/, ''));
+    return neg ? -n : n;
+}
+
+function parseSbiReport(pages) {
+    const dateRe = /^\d{2}\/\d{2}\/\d{4}$/;
+    const txns = [];
+
+    for (const cells of pages.flat()) {
+        const c = cells.map(s => s.trim()).filter(Boolean);
+        if (c.length === 0) continue;
+
+        // The row usually starts at cell 0, but a wrapped narration cell can
+        // come first in the text order (seen just before a page break), so
+        // the date pair is looked for anywhere and those cells go to the end.
+        const i = c.findIndex((s, k) => dateRe.test(s) && dateRe.test(c[k + 1] || '')
+            && SBI_REPORT_AMOUNT_RE.test(c[k + 2] || '') && SBI_REPORT_AMOUNT_RE.test(c[k + 3] || ''));
+        if (i >= 0) {
+            txns.push({ date: c[i], valueDate: c[i + 1], amount: sbiReportNumber(c[i + 2]), balance: sbiReportNumber(c[i + 3]),
+                        text: [...c.slice(i + 4), ...c.slice(0, i)] });
+        } else if (dateRe.test(c[0])) {
+            throw new Error(`Unrecognised transaction layout on ${c[0]}: "${c.join(' | ')}"`);
+        } else if (txns.length && !/^Account Statement Report/i.test(c[0]) && c[0] !== 'Today Date') {
+            txns[txns.length - 1].text.push(...c);
+        }
+    }
+
+    if (txns.length === 0) return [];
+    let prev = txns[0].balance - txns[0].amount;
+    return txns.map(t => {
+        const description = t.text.join(' ').replace(/\s+/g, ' ').trim();
+        if (Math.abs(prev + t.amount - t.balance) > 0.005) {
+            throw new Error(`Running balance does not reconcile on ${t.date} (${description}): previous ${prev.toFixed(2)}, amount ${t.amount.toFixed(2)}, statement shows ${t.balance.toFixed(2)}`);
+        }
+        prev = t.balance;
+        const amt = Math.abs(t.amount).toFixed(2);
+        return [t.date, description, t.valueDate, '', t.amount < 0 ? amt : '', t.amount < 0 ? '' : amt, t.balance.toFixed(2)];
+    });
+}
+
 function parseSbi(pages) {
     const lines = pages.flat();
+
+    const firstText = ((lines.find(cells => cells.some(s => s.trim())) || []).join('')).trim();
+    if (/^Account Statement Report/i.test(firstText)) return parseSbiReport(pages);
 
     let opening = null;
     const txns = [];
