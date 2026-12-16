@@ -493,12 +493,13 @@ getTankVarianceReport: async (req, res, next) => {
                 .filter(r => !selectedProduct || r.product_code === selectedProduct)
                 .map(r => ({
                     ...r,
-                    date_display: moment(r.date, 'YYYY-MM-DD').format('DD/MM/YYYY')
+                    date_display: moment(r.date, 'YYYY-MM-DD').format('DD-MMM-YYYY'),
+                    period_display: `${moment(r.period_from).format('DD-MMM HH:mm')} → ${moment(r.period_to).format('DD-MMM HH:mm')}`
                 }));
         }
 
-        const formattedFromDate = fromDate ? moment(fromDate).format('DD/MM/YYYY') : '';
-        const formattedToDate = toDate ? moment(toDate).format('DD/MM/YYYY') : '';
+        const formattedFromDate = fromDate ? moment(fromDate).format('DD-MMM-YYYY') : '';
+        const formattedToDate = toDate ? moment(toDate).format('DD-MMM-YYYY') : '';
         const currentDate = moment().format('YYYY-MM-DD');
 
         const renderModel = {
@@ -621,7 +622,7 @@ function buildTankVarianceRows(raw, fromDate, toDate) {
     });
 
     const eventsByTank = {};
-    [...raw.previousDips, ...raw.currentDips].forEach(d => {
+    [...raw.previousDips, ...raw.currentDips, ...(raw.nextDips || [])].forEach(d => {
         if (!eventsByTank[d.tank_id]) eventsByTank[d.tank_id] = [];
         eventsByTank[d.tank_id].push({
             ...d,
@@ -631,8 +632,6 @@ function buildTankVarianceRows(raw, fromDate, toDate) {
         });
     });
 
-    const start = new Date(`${fromDate}T00:00:00`);
-    const end = new Date(`${toDate}T23:59:59`);
     const rows = [];
 
     Object.keys(eventsByTank).forEach(tankIdStr => {
@@ -646,7 +645,11 @@ function buildTankVarianceRows(raw, fromDate, toDate) {
         for (let i = 1; i < events.length; i++) {
             const prev = events[i - 1];
             const curr = events[i];
-            if (curr.ts < start || curr.ts > end) continue;
+
+            // A row belongs to the day that holds most of its dip-to-dip period:
+            // 12th 5 AM to 13th 5 AM is the 12th (tkt #532).
+            const rowDate = moment((prev.ts.getTime() + curr.ts.getTime()) / 2).format('YYYY-MM-DD');
+            if (rowDate < fromDate || rowDate > toDate) continue;
 
             const opening = lookup[prev.dipReading.toFixed(1)];
             const actual = lookup[curr.dipReading.toFixed(1)];
@@ -676,8 +679,9 @@ function buildTankVarianceRows(raw, fromDate, toDate) {
             const gapDays = Math.round((curr.ts - prev.ts) / (1000 * 60 * 60 * 24));
 
             rows.push({
-                date: curr.dip_date,
-                time: (curr.dip_time || '').slice(0, 5),
+                date: rowDate,
+                period_from: prev.ts,
+                period_to: curr.ts,
                 tank_code: tank?.tank_code || tankId,
                 product_code: tank?.product_code || '-',
                 opening_liters: opening,
@@ -695,9 +699,7 @@ function buildTankVarianceRows(raw, fromDate, toDate) {
         }
     });
 
-    return rows.sort((a, b) => {
-        const ka = `${a.date} ${a.time} ${a.tank_code}`;
-        const kb = `${b.date} ${b.time} ${b.tank_code}`;
-        return ka.localeCompare(kb);
-    });
+    return rows.sort((a, b) =>
+        (a.period_to - b.period_to) || String(a.tank_code).localeCompare(String(b.tank_code))
+    );
 }
