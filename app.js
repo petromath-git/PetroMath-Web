@@ -608,6 +608,21 @@ app.use(async (req, res, next) => {
     next();
 });
 
+// Quick Access (most-used menus) for the sidebar and the phone home page.
+// Page loads only (not AJAX); never blocks the page if it fails.
+const QuickAccess = require('./services/quick-access-service');
+app.use(async (req, res, next) => {
+    res.locals.quickAccess = null;
+    if (req.user && req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) {
+        try {
+            res.locals.quickAccess = QuickAccess.toClient(await QuickAccess.getQuickAccess(req.user));
+        } catch (e) {
+            console.error('Quick Access failed (page unaffected):', e.message);
+        }
+    }
+    next();
+});
+
 
 
 // Route logging middleware - tracks user navigation patterns for analytics
@@ -643,6 +658,7 @@ app.use('/products', productsRoutes);
 app.use('/dev-tracker', devTrackerRoutes);
 app.use('/system-health', systemHealthRoutes);
 app.use('/m', mobileHomeRoutes);
+app.use('/quick-access', require('./routes/quick-access-routes'));
 app.use('/api/transaction-corrections', transactionCorrectionsRoutes);
 app.use('/tank-master', tankRoutes);
 app.use('/bills', billsRoutes);

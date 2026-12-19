@@ -1,6 +1,7 @@
 include mixins/pwa-mixins
 include mixins/passkey-mixins
 include mixins/form-helpers
+include mixins/quick-access-mixins
 doctype html
 html
   head
@@ -135,7 +136,10 @@ html
                 i.bi.bi-eye.me-1
                 | Preview As...
 
-        
+        //- Quick Access: most-used menus + Search menu (bunk setting QUICK_ACCESS_ENABLED)
+        if quickAccess
+          +qaSidebar(quickAccess, title)
+
         // Dynamic Menu Grouping Logic - Unified approach
         //
         // A group_code can now hold BOTH flat top-level items (menus) AND one
@@ -184,11 +188,20 @@ html
             span.menu-group-name= name
             i.bi.bi-chevron-right.collapse-icon(id=`icon-${code}`)
 
-        mixin menuLink(m, extraStyle)
+        mixin menuAnchor(m, extraStyle)
           a.menu-item.submenu-item(href=m.url_path, class=(title === m.menu_name ? 'active' : ''), style=extraStyle)
             span.menu-item-icon
               i.bi(class=itemIcon(m.icon))
             | #{m.menu_name}
+
+        mixin menuLink(m, extraStyle)
+          if quickAccess
+            //- ☆ to pin the item to Quick Access
+            .qa-link-row
+              +menuAnchor(m, extraStyle)
+              +qaPin(m)
+          else
+            +menuAnchor(m, extraStyle)
 
         // Render all groups in database sequence order
         each group in sortedGroups
