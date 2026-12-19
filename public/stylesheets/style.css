@@ -1355,45 +1355,103 @@ body {
   text-decoration: none;
 }
 
-/* Logo doodle: a drop falls into the "o", then a soft wave runs left to right (~1.5s, no loop) */
-.sidebar-logo .pm-l {
-  display: inline-block;
+/* Logo doodle (layout.pug #pmLogo): a car zooms in, the "o" turns into a fuel pump, drops fall,
+   the gauge swings E to F, the car zooms off (3.6s). The script adds .pm-play to .sidebar-header
+   and sets --pm-o (the "o" centre, px from the left of .pm-stage). */
+.sidebar-logo .pm-oslot { position: relative; display: inline-block; }
+.sidebar-logo .pm-o { display: inline-block; color: #1e40af; }
+.sidebar-header.canary-instance .sidebar-logo .pm-o { color: #fff; }
+.sidebar-logo .pm-pump {
+  position: absolute; left: 50%; bottom: 3px; width: 15px; height: 30.5px; margin-left: -7.5px;
+  transform: scale(0); transform-origin: 50% 100%; pointer-events: none;
 }
-.sidebar-logo .pm-o {
-  position: relative;
+.pm-stage { position: relative; height: 28px; margin: 0 -20px; overflow: hidden; pointer-events: none; text-align: left; }
+.pm-road {
+  position: absolute; left: 12px; right: 12px; bottom: 2px; height: 1px; opacity: 0;
+  background: linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,.22), rgba(0,0,0,0));
 }
-.sidebar-logo .pm-drop {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 6px;
-  height: 8px;
-  margin-left: -3px;
-  background: #e67e22;
-  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-  opacity: 0;
-  pointer-events: none;
+.pm-drop {
+  position: absolute; left: calc(var(--pm-o, 130px) - 2px); top: 0; width: 4px; height: 6px; opacity: 0;
+  background: #1e40af; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
 }
-.sidebar-logo.pm-play .pm-drop {
-  animation: pm-drop-fall 0.5s ease-in forwards;
+.pm-gauge { position: absolute; left: calc(var(--pm-o, 130px) + 60px); top: 2px; width: 30px; height: 21px; opacity: 0; }
+.pm-gauge svg { display: block; }
+.pm-gauge .pm-gf { stroke-dasharray: 57; stroke-dashoffset: 57; }
+.pm-gauge .pm-n { transform-box: view-box; transform-origin: 26px 28px; transform: rotate(-80deg); }
+.pm-gauge .pm-ck { transform-box: fill-box; transform-origin: center; transform: scale(0); }
+.pm-car { position: absolute; left: -70px; bottom: 3px; width: 60px; height: 22px; }
+.pm-carimg { position: absolute; left: 0; top: 0; width: 60px; height: 22px; transform-origin: 50% 100%; }
+.pm-shadow {
+  position: absolute; left: 5px; right: 4px; bottom: -1px; height: 4px; border-radius: 50%;
+  background: rgba(0,0,0,.28); filter: blur(1.5px);
 }
-.sidebar-logo.pm-play .pm-l {
-  animation: pm-wave 0.5s ease-in-out both;
-  animation-delay: calc(0.45s + var(--i) * 0.06s);
+.pm-spd { position: absolute; right: 56px; top: 2px; width: 44px; height: 18px; transform-origin: 100% 50%; opacity: 0; }
+.pm-spd i { position: absolute; right: 0; height: 1px; background: linear-gradient(to left, rgba(52,58,64,.8), rgba(52,58,64,0)); }
+.pm-spd i:nth-child(1) { top: 3px; width: 30px; }
+.pm-spd i:nth-child(2) { top: 6px; width: 40px; }
+.pm-spd i:nth-child(3) { top: 9px; width: 24px; opacity: .75; }
+.pm-spd i:nth-child(4) { top: 12px; width: 44px; }
+.pm-spd i:nth-child(5) { top: 15px; width: 32px; opacity: .85; }
+.pm-spd i:nth-child(6) { top: 17.5px; width: 20px; opacity: .6; }
+.pm-puff { position: absolute; border-radius: 50%; background: #868e96; opacity: 0; }
+.pm-puff:nth-child(2) { left: -3px; bottom: 2px; width: 5px; height: 5px; }
+.pm-puff:nth-child(3) { left: -5px; bottom: 4px; width: 4px; height: 4px; animation-delay: .12s !important; }
+.pm-puff:nth-child(4) { left: -2px; bottom: 0; width: 4px; height: 4px; animation-delay: .24s !important; }
+
+.pm-play .pm-car { animation: pm-car 3.6s both; }
+.pm-play .pm-spd { animation: pm-spd 3.6s both; }
+.pm-play .pm-carimg { animation: pm-body 3.6s both; }
+.pm-play .pm-puff { animation: pm-puff 3.6s both; }
+.pm-play .pm-road { animation: pm-road 3.6s both; }
+.pm-play .pm-o { animation: pm-o 3.6s both; }
+.pm-play .pm-pump { animation: pm-pump 3.6s both; }
+.pm-play .pm-drop { animation: pm-drop 3.6s both; }
+.pm-play .pm-gauge { animation: pm-gauge 3.6s both; }
+.pm-play .pm-gf { animation: pm-gf 3.6s both; }
+.pm-play .pm-n { animation: pm-n 3.6s both; }
+.pm-play .pm-ck { animation: pm-ck 3.6s both; }
+
+@keyframes pm-car {
+  0%   { transform: translateX(0); animation-timing-function: cubic-bezier(.2,.7,.3,1); }
+  24%  { transform: translateX(calc(var(--pm-o, 130px) + 66px)); }
+  29%  { transform: translateX(calc(var(--pm-o, 130px) + 60px)); animation-timing-function: ease-in-out; }
+  68%  { transform: translateX(calc(var(--pm-o, 130px) + 60px)); animation-timing-function: cubic-bezier(.6,0,.9,.4); }
+  100% { transform: translateX(420px); }
 }
-@keyframes pm-drop-fall {
-  0%   { transform: translateY(-14px) scale(0.8); opacity: 0; }
-  30%  { opacity: 1; }
-  85%  { transform: translateY(12px) scale(1); opacity: 1; }
-  100% { transform: translateY(14px) scale(0.2); opacity: 0; }
+@keyframes pm-spd {
+  0% { opacity: 1; transform: scaleX(1.4); } 21% { opacity: 1; transform: scaleX(.7); }
+  26%, 68% { opacity: 0; transform: scaleX(.4); } 72% { opacity: 1; transform: scaleX(.6); } 100% { opacity: 1; transform: scaleX(1.5); }
 }
-@keyframes pm-wave {
-  0%, 100% { transform: translateY(0); color: inherit; }
-  40%      { transform: translateY(-3px); color: #e67e22; }
+@keyframes pm-body {
+  0%, 24% { transform: rotate(0); } 27% { transform: rotate(2deg); } 31% { transform: rotate(-.8deg); }
+  34%, 68% { transform: rotate(0); } 72% { transform: rotate(-2deg); } 78%, 100% { transform: rotate(0); }
 }
+@keyframes pm-puff {
+  0%, 70% { opacity: 0; transform: translate(0,0) scale(.4); } 73% { opacity: .75; }
+  90%, 100% { opacity: 0; transform: translate(-9px,-4px) scale(1.8); }
+}
+@keyframes pm-road { 0% { opacity: 0; } 8%, 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pm-o {
+  0%, 14% { transform: scale(1); } 18% { transform: scale(1.25,.7); } 21%, 84% { transform: scale(0); }
+  89% { transform: scale(1.15); } 93%, 100% { transform: scale(1); }
+}
+@keyframes pm-pump {
+  0%, 18% { transform: scale(0); } 23% { transform: scale(1.15); } 26% { transform: scale(.95); }
+  29%, 79% { transform: scale(1); } 83% { transform: scale(1.08); } 87%, 100% { transform: scale(0); }
+}
+@keyframes pm-drop {
+  0%, 32% { opacity: 0; transform: translateY(0); } 34% { opacity: 1; } 41% { opacity: 1; transform: translateY(9px); }
+  42% { opacity: 0; transform: translateY(0); } 44% { opacity: 1; } 51% { opacity: 1; transform: translateY(9px); }
+  52% { opacity: 0; transform: translateY(0); } 54% { opacity: 1; } 61% { opacity: 1; transform: translateY(9px); }
+  62%, 100% { opacity: 0; transform: translateY(9px); }
+}
+@keyframes pm-gauge { 0%, 22% { opacity: 0; } 28%, 79% { opacity: 1; } 85%, 100% { opacity: 0; } }
+@keyframes pm-gf { 0%, 34% { stroke-dashoffset: 57; } 64%, 100% { stroke-dashoffset: 0; } }
+@keyframes pm-n { 0%, 34% { transform: rotate(-80deg); } 64%, 100% { transform: rotate(80deg); } }
+@keyframes pm-ck { 0%, 64% { transform: scale(0); } 68% { transform: scale(1.25); } 71%, 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-logo.pm-play .pm-drop,
-  .sidebar-logo.pm-play .pm-l { animation: none; }
+  .pm-play .pm-car, .pm-play .pm-spd, .pm-play .pm-carimg, .pm-play .pm-puff, .pm-play .pm-road, .pm-play .pm-o,
+  .pm-play .pm-pump, .pm-play .pm-drop, .pm-play .pm-gauge, .pm-play .pm-gf, .pm-play .pm-n, .pm-play .pm-ck { animation: none; }
 }
 
 .sidebar-user {

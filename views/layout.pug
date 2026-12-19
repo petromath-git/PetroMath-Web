@@ -111,30 +111,61 @@ html
           //- Phones: the open sidebar covers the whole screen, so it needs its own close
           button.sidebar-close#sidebarClose(type="button" aria-label="Close menu")
             i.bi.bi-x-lg
-          //- Logo doodle: a fuel drop falls into the "o", then a soft wave runs through the letters.
-          //- Plays once per browser session and again on hover; still otherwise.
+          //- Logo doodle: a car zooms in, the "o" turns into a fuel pump, drops fall, the gauge
+          //- swings E→F, the car zooms off. Plays at most once every 45 s (tracked per browser
+          //- session across pages) and on hover; off under reduced motion. CSS: style.css "Logo doodle".
           a.sidebar-logo#pmLogo(href="/" aria-label="PetroMath")
-            each ch, i in 'PetroMath'.split('')
-              span.pm-l(style=`--i:${i}` aria-hidden="true" class=(i === 4 ? 'pm-o' : ''))
-                | #{ch}
-                if i === 4
-                  span.pm-drop
+            span(aria-hidden="true") Petr
+            span.pm-oslot(aria-hidden="true")
+              span.pm-o o
+              img.pm-pump(src=`/images/pm-pump.webp?v=${CACHE_BUST}` alt="" width="15" height="30")
+            span(aria-hidden="true") Math
+          .pm-stage(aria-hidden="true")
+            .pm-road
+            .pm-drop
+            .pm-gauge
+              <svg width="30" height="21" viewBox="0 0 52 36" style="overflow:visible"><path d="M4 28A22 22 0 0 1 48 28Z" fill="#fff" fill-opacity=".9" stroke="#212529" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 28A18 18 0 0 1 44 28" stroke="#212529" stroke-opacity=".12" stroke-width="3" fill="none"/><path class="pm-gf" d="M8 28A18 18 0 0 1 44 28" stroke="#1e40af" stroke-width="3" fill="none"/><path d="M15 28H12M18.2 20.2L16.1 18.1M26 17V14M33.8 20.2L35.9 18.1M37 28H40" stroke="#212529" stroke-width="1.2" stroke-linecap="round"/><text x="10" y="35" font-size="7.5" font-weight="700" text-anchor="middle" fill="#e03131" font-family="Arial, sans-serif">E</text><text x="42" y="35" font-size="7.5" font-weight="700" text-anchor="middle" fill="#212529" font-family="Arial, sans-serif">F</text><rect x="23.4" y="19.5" width="4.4" height="6" rx=".6" fill="#495057"/><path d="M27.8 21H29V24.6" stroke="#495057" stroke-width=".8" fill="none"/><line class="pm-n" x1="26" y1="28" x2="26" y2="12.5" stroke="#e03131" stroke-width="1.8" stroke-linecap="round"/><circle cx="26" cy="28" r="2.6" fill="#212529"/><g class="pm-ck"><circle cx="49" cy="7" r="6.5" fill="#1e40af"/><path d="M46 7.2L48.2 9.4L52 5.3" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+            .pm-car
+              .pm-spd
+                i
+                i
+                i
+                i
+                i
+                i
+              .pm-puff
+              .pm-puff
+              .pm-puff
+              .pm-shadow
+              img.pm-carimg(src=`/images/pm-car.webp?v=${CACHE_BUST}` alt="" width="60" height="22")
           script.
             (function () {
-              var el = document.getElementById('pmLogo');
-              if (!el) return;
-              var last = el.querySelector('.pm-l:last-of-type');
-              function play() {
-                if (el.classList.contains('pm-play')) return;
-                el.classList.add('pm-play');
+              var logo = document.getElementById('pmLogo');
+              var hdr = logo && logo.closest('.sidebar-header');
+              var stage = hdr && hdr.querySelector('.pm-stage');
+              var slot = logo && logo.querySelector('.pm-oslot');
+              if (!stage || !slot) return;
+              if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+              var KEY = 'pmLogoLast', GAP = 45000, busy = false;
+              function due() {
+                var last = 0;
+                try { last = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
+                return Date.now() - last >= GAP;
               }
-              last.addEventListener('animationend', function () { el.classList.remove('pm-play'); });
-              el.addEventListener('mouseenter', play);
-              try {
-                if (sessionStorage.getItem('pmLogoPlayed')) return;
-                sessionStorage.setItem('pmLogoPlayed', '1');
-              } catch (e) {}
-              setTimeout(play, 400);
+              function play() {
+                if (busy) return;
+                busy = true;
+                // Park the car so its fuel cap sits under the "o" (fonts differ per machine; page may be zoomed)
+                var s = stage.getBoundingClientRect(), o = slot.getBoundingClientRect();
+                var k = s.width / (stage.offsetWidth || s.width) || 1;
+                hdr.style.setProperty('--pm-o', ((o.left + o.width / 2 - s.left) / k).toFixed(1) + 'px');
+                hdr.classList.add('pm-play');
+                try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+                setTimeout(function () { hdr.classList.remove('pm-play'); busy = false; }, 3700);
+              }
+              logo.addEventListener('mouseenter', play);
+              setTimeout(function () { if (due()) play(); }, 600);
+              setInterval(function () { if (!document.hidden && due()) play(); }, 5000);
             })();
           .sidebar-user
             | Logged in as #{user.Person_Name}
