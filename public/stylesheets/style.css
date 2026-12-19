@@ -1365,7 +1365,9 @@ body {
   position: absolute; left: 50%; bottom: 3px; width: 15px; height: 30.5px; margin-left: -7.5px;
   transform: scale(0); transform-origin: 50% 100%; pointer-events: none;
 }
-.pm-stage { position: relative; height: 28px; margin: 0 -20px; overflow: hidden; pointer-events: none; text-align: left; }
+/* No reserved gap: the lane overlays the "Logged in as" lines, which fade out while the car runs */
+.pm-stage { position: relative; height: 0; margin: 0 -20px; pointer-events: none; text-align: left; }
+.pm-lane { position: absolute; left: 0; right: 0; top: 0; height: 28px; overflow: hidden; z-index: 2; }
 .pm-road {
   position: absolute; left: 12px; right: 12px; bottom: 2px; height: 1px; opacity: 0;
   background: linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,.22), rgba(0,0,0,0));
@@ -1410,6 +1412,7 @@ body {
 .pm-play .pm-gf { animation: pm-gf 3.6s both; }
 .pm-play .pm-n { animation: pm-n 3.6s both; }
 .pm-play .pm-ck { animation: pm-ck 3.6s both; }
+.pm-play .sidebar-user { animation: pm-userfade 3.6s both; }
 
 @keyframes pm-car {
   0%   { transform: translateX(0); animation-timing-function: cubic-bezier(.2,.7,.3,1); }
@@ -1430,6 +1433,7 @@ body {
   0%, 70% { opacity: 0; transform: translate(0,0) scale(.4); } 73% { opacity: .75; }
   90%, 100% { opacity: 0; transform: translate(-9px,-4px) scale(1.8); }
 }
+@keyframes pm-userfade { 0% { opacity: 1; } 6%, 88% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes pm-road { 0% { opacity: 0; } 8%, 90% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes pm-o {
   0%, 14% { transform: scale(1); } 18% { transform: scale(1.25,.7); } 21%, 84% { transform: scale(0); }
@@ -1451,7 +1455,7 @@ body {
 @keyframes pm-ck { 0%, 64% { transform: scale(0); } 68% { transform: scale(1.25); } 71%, 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .pm-play .pm-car, .pm-play .pm-spd, .pm-play .pm-carimg, .pm-play .pm-puff, .pm-play .pm-road, .pm-play .pm-o,
-  .pm-play .pm-pump, .pm-play .pm-drop, .pm-play .pm-gauge, .pm-play .pm-gf, .pm-play .pm-n, .pm-play .pm-ck { animation: none; }
+  .pm-play .pm-pump, .pm-play .pm-drop, .pm-play .pm-gauge, .pm-play .pm-gf, .pm-play .pm-n, .pm-play .pm-ck, .pm-play .sidebar-user { animation: none; }
 }
 
 .sidebar-user {
