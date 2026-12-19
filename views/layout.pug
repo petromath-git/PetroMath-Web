@@ -112,7 +112,7 @@ html
           button.sidebar-close#sidebarClose(type="button" aria-label="Close menu")
             i.bi.bi-x-lg
           //- Logo doodle: a car zooms in, the "o" turns into a fuel pump, drops fall, the gauge
-          //- swings E→F, the car zooms off. Plays at most once every 20 s (tracked per browser
+          //- swings E→F, the car zooms off. The car drives over the "Logged in as" lines, which fade out meanwhile, so the header never changes height. Plays at most once every 20 s (tracked per browser
           //- session across pages) and on hover; off under reduced motion. CSS: style.css "Logo doodle".
           a.sidebar-logo#pmLogo(href="/" aria-label="PetroMath")
             span(aria-hidden="true") Petr
@@ -121,23 +121,24 @@ html
               img.pm-pump(src=`/images/pm-pump.webp?v=${CACHE_BUST}` alt="" width="15" height="30")
             span(aria-hidden="true") Math
           .pm-stage(aria-hidden="true")
-            .pm-road
-            .pm-drop
-            .pm-gauge
-              <svg width="30" height="21" viewBox="0 0 52 36" style="overflow:visible"><path d="M4 28A22 22 0 0 1 48 28Z" fill="#fff" fill-opacity=".9" stroke="#212529" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 28A18 18 0 0 1 44 28" stroke="#212529" stroke-opacity=".12" stroke-width="3" fill="none"/><path class="pm-gf" d="M8 28A18 18 0 0 1 44 28" stroke="#1e40af" stroke-width="3" fill="none"/><path d="M15 28H12M18.2 20.2L16.1 18.1M26 17V14M33.8 20.2L35.9 18.1M37 28H40" stroke="#212529" stroke-width="1.2" stroke-linecap="round"/><text x="10" y="35" font-size="7.5" font-weight="700" text-anchor="middle" fill="#e03131" font-family="Arial, sans-serif">E</text><text x="42" y="35" font-size="7.5" font-weight="700" text-anchor="middle" fill="#212529" font-family="Arial, sans-serif">F</text><rect x="23.4" y="19.5" width="4.4" height="6" rx=".6" fill="#495057"/><path d="M27.8 21H29V24.6" stroke="#495057" stroke-width=".8" fill="none"/><line class="pm-n" x1="26" y1="28" x2="26" y2="12.5" stroke="#e03131" stroke-width="1.8" stroke-linecap="round"/><circle cx="26" cy="28" r="2.6" fill="#212529"/><g class="pm-ck"><circle cx="49" cy="7" r="6.5" fill="#1e40af"/><path d="M46 7.2L48.2 9.4L52 5.3" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
-            .pm-car
-              .pm-spd
-                i
-                i
-                i
-                i
-                i
-                i
-              .pm-puff
-              .pm-puff
-              .pm-puff
-              .pm-shadow
-              img.pm-carimg(src=`/images/pm-car.webp?v=${CACHE_BUST}` alt="" width="60" height="22")
+            .pm-lane
+              .pm-road
+              .pm-drop
+              .pm-gauge
+                <svg width="30" height="21" viewBox="0 0 52 36" style="overflow:visible"><path d="M4 28A22 22 0 0 1 48 28Z" fill="#fff" fill-opacity=".9" stroke="#212529" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 28A18 18 0 0 1 44 28" stroke="#212529" stroke-opacity=".12" stroke-width="3" fill="none"/><path class="pm-gf" d="M8 28A18 18 0 0 1 44 28" stroke="#1e40af" stroke-width="3" fill="none"/><path d="M15 28H12M18.2 20.2L16.1 18.1M26 17V14M33.8 20.2L35.9 18.1M37 28H40" stroke="#212529" stroke-width="1.2" stroke-linecap="round"/><text x="10" y="35" font-size="7.5" font-weight="700" text-anchor="middle" fill="#e03131" font-family="Arial, sans-serif">E</text><text x="42" y="35" font-size="7.5" font-weight="700" text-anchor="middle" fill="#212529" font-family="Arial, sans-serif">F</text><rect x="23.4" y="19.5" width="4.4" height="6" rx=".6" fill="#495057"/><path d="M27.8 21H29V24.6" stroke="#495057" stroke-width=".8" fill="none"/><line class="pm-n" x1="26" y1="28" x2="26" y2="12.5" stroke="#e03131" stroke-width="1.8" stroke-linecap="round"/><circle cx="26" cy="28" r="2.6" fill="#212529"/><g class="pm-ck"><circle cx="49" cy="7" r="6.5" fill="#1e40af"/><path d="M46 7.2L48.2 9.4L52 5.3" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+              .pm-car
+                .pm-spd
+                  i
+                  i
+                  i
+                  i
+                  i
+                  i
+                .pm-puff
+                .pm-puff
+                .pm-puff
+                .pm-shadow
+                img.pm-carimg(src=`/images/pm-car.webp?v=${CACHE_BUST}` alt="" width="60" height="22")
           script.
             (function () {
               var logo = document.getElementById('pmLogo');
