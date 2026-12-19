@@ -112,7 +112,7 @@ html
           button.sidebar-close#sidebarClose(type="button" aria-label="Close menu")
             i.bi.bi-x-lg
           //- Logo doodle: a car zooms in, the "o" turns into a fuel pump, drops fall, the gauge
-          //- swings E→F, the car zooms off. Plays at most once every 45 s (tracked per browser
+          //- swings E→F, the car zooms off. Plays at most once every 20 s (tracked per browser
           //- session across pages) and on hover; off under reduced motion. CSS: style.css "Logo doodle".
           a.sidebar-logo#pmLogo(href="/" aria-label="PetroMath")
             span(aria-hidden="true") Petr
@@ -146,7 +146,7 @@ html
               var slot = logo && logo.querySelector('.pm-oslot');
               if (!stage || !slot) return;
               if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-              var KEY = 'pmLogoLast', GAP = 45000, busy = false;
+              var KEY = 'pmLogoLast', GAP = 20000, busy = false;
               function due() {
                 var last = 0;
                 try { last = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
