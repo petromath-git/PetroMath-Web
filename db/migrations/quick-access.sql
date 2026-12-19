@@ -6,6 +6,7 @@
 --      PIN  = always show this menu, in `sequence` order
 --      HIDE = never suggest this menu
 --      OFF  = (menu_code '*') the user has turned Quick Access off for themselves
+--      COUNT = (menu_code '#COUNT') how many items to show, in `sequence` (default 3, no row)
 -- 2. Index on t_user_activity_log so the per-person "days used in the last
 --    30 days" count does not scan the whole table.
 -- 3. QUICK_ACCESS_ENABLED location setting, default N (off). Turn on per
@@ -23,7 +24,7 @@ CREATE TABLE IF NOT EXISTS m_user_menu_pref (
     person_id      INT NOT NULL,
     location_code  VARCHAR(10) NOT NULL,
     menu_code      VARCHAR(100) NOT NULL,
-    pref_type      VARCHAR(10) NOT NULL,          -- PIN | HIDE | OFF
+    pref_type      VARCHAR(10) NOT NULL,          -- PIN | HIDE | OFF | COUNT
     sequence       INT NOT NULL DEFAULT 0,
     created_at     TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

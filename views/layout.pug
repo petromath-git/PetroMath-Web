@@ -401,7 +401,12 @@ html
         // Auto-expand submenu if current page is in it — walk up every
         // ancestor .menu-submenu (innermost first) so a page nested two
         // levels deep (e.g. Accounting > Setup > Checklist) expands both.
-        const menuItems = document.querySelectorAll('.menu-item.active');
+        // Quick Access on: no group opens on the home page, or when the page is
+        // already highlighted in Quick Access, so the sidebar stays short.
+        const qaShown = !!(window.pmQA && window.pmQA.state.show);
+        const onHome = window.location.pathname === '/' || window.location.pathname === '/home';
+        const skipExpand = qaShown && (onHome || !!document.querySelector('#qaList .menu-item.active'));
+        const menuItems = skipExpand ? [] : document.querySelectorAll('#sidebar .menu-submenu .menu-item.active');
         menuItems.forEach(item => {
           let submenu = item.closest('.menu-submenu');
           while (submenu) {
