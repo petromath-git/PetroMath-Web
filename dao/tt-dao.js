@@ -409,6 +409,31 @@ const TtDao = {
         WHERE location_code = :locationCode AND card_id = :cardId
     `, { replacements: { ...d, locationCode, cardId, by }, type: QueryTypes.UPDATE }),
 
+    // Any card with this number at the location (active or not)
+    getCardByCustomerIdAny: async (locationCode, customerId) => {
+        const [c] = await select(`SELECT * FROM m_tt_fleet_card WHERE location_code = :locationCode AND customer_id = :customerId`,
+            { locationCode, customerId });
+        return c || null;
+    },
+
+    // New fleet card; TDS ledger defaults to TDS RECEIVABLE, the truck gets the card no. if it has none
+    createCard: (locationCode, d, by) => db.sequelize.transaction(async (t) => {
+        const [cardId] = await db.sequelize.query(`
+            INSERT INTO m_tt_fleet_card (location_code, customer_id, customer_name, program, vendor_id, vehicle_id, tds_ledger_id,
+                                         start_date, active_flag, created_by, updated_by)
+            VALUES (:locationCode, :customer_id, :customer_name, :program, :vendor_id, :vehicle_id,
+                    (SELECT ledger_id FROM gl_ledgers WHERE location_code = :locationCode AND ledger_name = 'TDS RECEIVABLE' LIMIT 1),
+                    :start_date, 'Y', :by, :by)
+        `, { replacements: { ...d, locationCode, by }, type: QueryTypes.INSERT, transaction: t });
+        if (d.vehicle_id) {
+            await db.sequelize.query(`
+                UPDATE m_tt_vehicle SET fleet_card_id = :customer_id, updated_by = :by
+                WHERE location_code = :locationCode AND vehicle_id = :vehicle_id AND (fleet_card_id IS NULL OR fleet_card_id = '')
+            `, { replacements: { ...d, locationCode, by }, type: QueryTypes.UPDATE, transaction: t });
+        }
+        return cardId;
+    }),
+
     getCardStatementByPeriod: async (cardId, periodFrom) => {
         const [s] = await select(`SELECT statement_id FROM t_tt_card_statement WHERE card_id = :cardId AND period_from = :periodFrom`,
             { cardId, periodFrom });
