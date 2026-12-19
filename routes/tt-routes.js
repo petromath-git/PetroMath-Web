@@ -33,6 +33,7 @@ router.get('/api/card/:id(\\d+)', canBills, ctrl.getCardStatement);
 router.delete('/api/card/:id(\\d+)', canBills, ctrl.deleteCardStatement);
 
 router.put('/api/vendors/:id(\\d+)', canMaster, ctrl.saveVendor);
+router.post('/api/cards', canMaster, ctrl.addCard);
 router.put('/api/cards/:id(\\d+)', canMaster, ctrl.saveCardSettings);
 router.post('/api/vehicles', canMaster, ctrl.saveVehicle);
 router.put('/api/vehicles/:id(\\d+)', canMaster, ctrl.saveVehicle);

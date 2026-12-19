@@ -413,6 +413,37 @@ module.exports = {
         }
     },
 
+    // POST /tt/api/cards — add a fleet card (ledgers are set afterwards on its card form)
+    addCard: async (req, res) => {
+        try {
+            const locationCode = req.user.location_code;
+            const b = req.body;
+            const d = {
+                customer_id: (clean(b.customer_id) || '').replace(/\s/g, ''),
+                customer_name: clean(b.customer_name),
+                vendor_id: b.vendor_id ? Number(b.vendor_id) : null,
+                vehicle_id: b.vehicle_id ? Number(b.vehicle_id) : null,
+                start_date: clean(b.start_date),
+            };
+            if (!d.customer_id) return res.status(400).json({ success: false, error: 'Enter the fleet card number (customer ID on the statement).' });
+            if (!/^[A-Za-z0-9-]{4,20}$/.test(d.customer_id)) return res.status(400).json({ success: false, error: 'The card number should be 4 to 20 letters or digits, as printed on the statement.' });
+            d.customer_id = d.customer_id.toUpperCase();
+            if (!isIsoDate(d.start_date)) return res.status(400).json({ success: false, error: 'Start date is required.' });
+            if (!d.vendor_id) return res.status(400).json({ success: false, error: 'Choose the oil company vendor whose freight is paid onto the card.' });
+            const vendor = await TtDao.getVendor(locationCode, d.vendor_id);
+            if (!vendor) return res.status(400).json({ success: false, error: 'Vendor not found.' });
+            if (d.vehicle_id && !(await TtDao.getVehicle(locationCode, d.vehicle_id))) return res.status(400).json({ success: false, error: 'Truck not found.' });
+            if (await TtDao.getCardByCustomerIdAny(locationCode, d.customer_id)) return res.status(400).json({ success: false, error: `Fleet card ${d.customer_id} is already set up for ${locationCode}.` });
+            // Statement format follows the oil company
+            d.program = vendor.oil_company === 'BPCL' ? 'SMARTFLEET' : 'XTRAPOWER';
+            await TtDao.createCard(locationCode, d, req.user.User_Name);
+            res.json({ success: true });
+        } catch (e) {
+            console.error('TT addCard:', e);
+            res.status(500).json({ success: false, error: 'Could not add the fleet card.' });
+        }
+    },
+
     // PUT /tt/api/cards/:id — fleet card settings
     saveCardSettings: async (req, res) => {
         try {

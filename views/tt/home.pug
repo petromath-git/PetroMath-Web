@@ -790,8 +790,48 @@ block content
 
             //- ───────────────────────── Master: fleet cards ─────────────────────────
             if tab === 'cards'
+                .mb-2
+                    button.btn.btn-success.btn-sm(type="button" data-toggle="modal" data-target="#addCardModal")
+                        i.bi.bi-plus-lg.mr-1
+                        | Add fleet card
                 if !cards.length
                     .text-muted.small No fleet card is set up for #{user.location_code}.
+                .modal.fade#addCardModal(tabindex="-1")
+                    .modal-dialog
+                        form.modal-content#addCardForm
+                            .modal-header
+                                h5.modal-title Add fleet card
+                                button.close(type="button" data-dismiss="modal") &times;
+                            .modal-body
+                                .form-row
+                                    .form-group.col-6
+                                        label.small Card number (customer ID on the statement)
+                                        input.form-control.form-control-sm(name="customer_id" required maxlength="20" autocomplete="off")
+                                    .form-group.col-6
+                                        label.small Name on the statement
+                                        input.form-control.form-control-sm(name="customer_name" maxlength="200")
+                                .form-row
+                                    .form-group.col-6
+                                        label.small Freight paid onto it by
+                                        select.form-control.form-control-sm(name="vendor_id" required)
+                                            option(value="") —
+                                            - var activeVendors = vendors.filter(function (x) { return x.active_flag === 'Y'; })
+                                            each v in activeVendors
+                                                option(value=v.vendor_id selected=(activeVendors.length === 1)) #{v.oil_company} #{v.vendor_code}
+                                    .form-group.col-6
+                                        label.small Truck
+                                        select.form-control.form-control-sm(name="vehicle_id")
+                                            option(value="") —
+                                            each h in vehicles.filter(function (x) { return x.active_flag === 'Y'; })
+                                                option(value=h.vehicle_id)= h.vehicle_no
+                                .form-row
+                                    .form-group.col-6
+                                        label.small Statements from
+                                        input.form-control.form-control-sm(name="start_date" type="date" required)
+                                .small.text-muted After adding, choose the card, diesel and loyalty ledgers on the card below and Save.
+                            .modal-footer
+                                button.btn.btn-secondary.btn-sm(type="button" data-dismiss="modal") Close
+                                button.btn.btn-primary.btn-sm(type="submit") Add
                 each c in cards
                     - var assets = ledgers.filter(function (x) { return x.kind === 'asset'; })
                     - var isSf = c.program === 'SMARTFLEET'
@@ -1229,6 +1269,17 @@ block content
                         } catch (e) { showMessage(e.message, false); }
                     });
                 });
+                var addCardForm = document.getElementById('addCardForm');
+                if (addCardForm) {
+                    addCardForm.addEventListener('submit', async function (ev) {
+                        ev.preventDefault();
+                        try {
+                            await call('POST', '/tt/api/cards', formData(addCardForm));
+                            sessionStorage.setItem('ttMessage', 'Fleet card added. Now choose its ledgers and Save.');
+                            window.location.reload();
+                        } catch (e) { $('#addCardModal').modal('hide'); showMessage(e.message, false); }
+                    });
+                }
                 document.querySelectorAll('.card-form').forEach(function (f) {
                     f.addEventListener('submit', async function (ev) {
                         ev.preventDefault();
