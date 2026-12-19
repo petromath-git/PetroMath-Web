@@ -1532,9 +1532,13 @@ body {
 .pm-intro-run { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; z-index: 5; visibility: hidden; }
 .pm-intro .pm-intro-run { visibility: visible; }
 .pm-intro-lane { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transform: translateX(-100%); }
+/* Fits whole inside the header both ways: the width is capped at the header's width (narrower when the
+   sidebar shows a scrollbar, e.g. on a laptop) and the height at the header's height; object-fit keeps
+   the cart's shape, sitting on the bottom edge. */
 .pm-intro-img {
   position: absolute; left: 0; right: 0; bottom: 2px; margin: 0 auto; display: block;
-  width: auto; max-width: none; height: calc(100% - 6px); max-height: 130px;
+  width: calc(100% - 8px); max-width: 300px; height: calc(100% - 6px); max-height: 130px;
+  object-fit: contain; object-position: 50% 100%;
   filter: drop-shadow(0 2px 2px rgba(33,37,41,.18));
 }
 .pm-intro .pm-intro-lane { animation: pm-intro-pass 7.2s cubic-bezier(.22,.62,.24,1) both; }
