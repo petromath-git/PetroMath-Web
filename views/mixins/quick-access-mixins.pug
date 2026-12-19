@@ -207,6 +207,9 @@ mixin qaSidebar(qa, pageTitle)
 
       // ---- Search menu (Ctrl+K) ----
       var pal = document.getElementById('qaPal');
+      // The sidebar has a CSS transform, which makes position:fixed children
+      // fixed to the sidebar instead of the screen: move the box out of it.
+      document.body.appendChild(pal);
       var input = document.getElementById('qaPalInput');
       var palList = document.getElementById('qaPalList');
       var palLabel = document.getElementById('qaPalLabel');
