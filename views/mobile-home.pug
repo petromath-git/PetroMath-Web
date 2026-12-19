@@ -47,6 +47,20 @@ block content
     @media (max-width: 360px) {
       .mhome-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
+    .qa-m-edit { background: none; border: 0; color: #1d4ed8; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; padding: 8px 4px; min-height: 40px; }
+    .qa-m-editor { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid #f3d27a; background: #fffbeb; border-radius: 14px; }
+    .qa-m-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f3e3b0; }
+    .qa-m-row .mhome-chip { width: 34px; height: 34px; font-size: 16px; border-radius: 10px; }
+    .qa-m-row .qa-m-name { flex-grow: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+    .qa-m-row .qa-m-pin { color: #b45309; font-size: 12px; margin-left: 4px; }
+    .qa-m-ctl { width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; border: 1px solid #d5d9df; background: #fff; font-size: 16px; color: #1f2328; }
+    .qa-m-field { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 13px; font-weight: 600; color: #4b5563; }
+    .qa-m-field select { height: 46px; border: 1px solid #d5d9df; border-radius: 10px; padding: 0 10px; font-size: 16px; background: #fff; color: #1f2328; }
+    .qa-m-check { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; min-height: 44px; }
+    .qa-m-check input { width: 20px; height: 20px; }
+    .qa-m-reset { align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #d5d9df; background: #fff; font-size: 14px; font-weight: 600; }
+    .qa-m-showlink { min-height: 44px; border: 1px dashed #d4a72c; border-radius: 12px; background: #fffbeb; color: #92400e; font-size: 14px; font-weight: 600; }
+    .qa-m-empty { grid-column: 1 / -1; color: #4b5563; font-size: 14px; padding: 4px 2px; }
 
   //- Group colour from utils/menu-style.js (same as the desktop sidebar)
   - var chipStyle = function (g) { return `background:linear-gradient(135deg,${g.g1},${g.g2});box-shadow:0 4px 10px ${g.g1}73` }
@@ -92,6 +106,36 @@ block content
       .mhome-empty#mhomeEmpty(hidden) No screen matches.
 
     #mhomeBrowse.mhome
+      //- Quick Access shortcuts (window.pmQA from views/mixins/quick-access-mixins.pug)
+      if quickAccess
+        section.mhome-section#qaPhone(aria-label="Your shortcuts")
+          .mhome-section-title
+            span.mhome-sec-chip(style="background:linear-gradient(135deg,#f4d03f,#f39c12)" aria-hidden="true")
+              i.bi.bi-star-fill
+            span(style="flex-grow:1") Your shortcuts
+            button.qa-m-edit#qaPhoneEditBtn(type="button") Edit
+          .mhome-grid#qaPhoneGrid
+          .qa-m-editor#qaPhoneEditor(hidden)
+            #qaPhoneList
+            label.qa-m-field
+              span Add a shortcut
+              select#qaPhoneAdd
+                option(value="") Choose a screen…
+                each g in menuGroups
+                  optgroup(label=g.name)
+                    each it in g.items
+                      if quickAccess.codes.indexOf(it.code) >= 0
+                        option(value=it.code)= it.name
+            label.qa-m-field
+              span How many shortcuts (the phone shows up to 4)
+              select#qaPhoneCount
+                each n in [1, 2, 3, 4, 5, 6]
+                  option(value=n)= n
+            label.qa-m-check
+              input#qaPhoneShow(type="checkbox" checked)
+              | Show shortcuts on my home page
+            button.qa-m-reset#qaPhoneReset(type="button") Reset to automatic
+        button.qa-m-showlink#qaPhoneShowLink(type="button" hidden) Show my shortcuts
       each g in menuGroups
         - var many = g.items.length > 4
         section.mhome-section
@@ -137,3 +181,71 @@ block content
         browse.hidden = true;
       });
     })();
+
+  if quickAccess
+    script.
+      (function () {
+        var QA = window.pmQA;
+        if (!QA) return;
+        var esc = QA.esc;
+        var STAR_CHIP = 'background:linear-gradient(135deg,#f4d03f,#f39c12);box-shadow:0 4px 10px #f4d03f73';
+        var editing = false;
+        var section = document.getElementById('qaPhone');
+        var grid = document.getElementById('qaPhoneGrid');
+        var editor = document.getElementById('qaPhoneEditor');
+        var rows = document.getElementById('qaPhoneList');
+        var editBtn = document.getElementById('qaPhoneEditBtn');
+        var addSel = document.getElementById('qaPhoneAdd');
+        var showBox = document.getElementById('qaPhoneShow');
+        var showLink = document.getElementById('qaPhoneShowLink');
+        var countSel = document.getElementById('qaPhoneCount');
+        countSel.addEventListener('change', function () { QA.setCount(countSel.value); });
+
+        function render(s) {
+          var items = s.items.slice(0, s.phoneItems);
+          section.hidden = !s.show;
+          showLink.hidden = s.show;
+          editBtn.textContent = editing ? 'Done' : 'Edit';
+          editor.hidden = !editing;
+          grid.hidden = editing;
+          showBox.checked = s.show;
+          countSel.value = String(s.count);
+          grid.innerHTML = items.length ? items.map(function (it) {
+            return '<a class="mhome-tile" href="' + esc(it.url) + '">' +
+              '<span class="mhome-chip" style="' + STAR_CHIP + '"><i class="bi ' + esc(it.icon) + '" aria-hidden="true"></i></span>' +
+              '<span class="mhome-label">' + esc(it.name) + '</span></a>';
+          }).join('') : '<div class="qa-m-empty">Screens you open most will show here.</div>';
+          rows.innerHTML = items.map(function (it, i) {
+            return '<div class="qa-m-row">' +
+              '<span class="mhome-chip" style="' + STAR_CHIP + '"><i class="bi ' + esc(it.icon) + '" aria-hidden="true"></i></span>' +
+              '<span class="qa-m-name">' + esc(it.name) + (it.pinned ? '<i class="bi bi-star-fill qa-m-pin" role="img" aria-label="Pinned"></i>' : '') + '</span>' +
+              '<button type="button" class="qa-m-ctl" data-act="up" data-i="' + i + '" aria-label="Move ' + esc(it.name) + ' earlier">↑</button>' +
+              '<button type="button" class="qa-m-ctl" data-act="down" data-i="' + i + '" aria-label="Move ' + esc(it.name) + ' later">↓</button>' +
+              '<button type="button" class="qa-m-ctl" data-act="remove" data-code="' + esc(it.code) + '" aria-label="' + (it.pinned ? 'Unpin ' : 'Remove ') + esc(it.name) + '">✕</button>' +
+              '</div>';
+          }).join('');
+        }
+
+        editBtn.addEventListener('click', function () { editing = !editing; render(QA.state); });
+        rows.addEventListener('click', function (e) {
+          var b = e.target.closest('.qa-m-ctl');
+          if (!b) return;
+          var act = b.getAttribute('data-act');
+          if (act === 'up') QA.move(+b.getAttribute('data-i'), -1);
+          else if (act === 'down') QA.move(+b.getAttribute('data-i'), 1);
+          else QA.remove(b.getAttribute('data-code'));
+        });
+        addSel.addEventListener('change', function () {
+          var code = addSel.value;
+          addSel.value = '';
+          if (!code) return;
+          var s = QA.state;
+          if (s.pins.indexOf(code) >= 0) return;
+          // Pinned items come first, so a new pin shows on the phone straight away
+          QA.togglePin(code);
+        });
+        showBox.addEventListener('change', function () { editing = false; QA.setShow(showBox.checked); });
+        showLink.addEventListener('click', function () { QA.setShow(true); });
+        document.getElementById('qaPhoneReset').addEventListener('click', function () { QA.reset(); });
+        QA.onChange(render);
+      })();

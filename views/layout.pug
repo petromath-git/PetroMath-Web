@@ -1,6 +1,7 @@
 include mixins/pwa-mixins
 include mixins/passkey-mixins
 include mixins/form-helpers
+include mixins/quick-access-mixins
 doctype html
 html
   head
@@ -135,7 +136,10 @@ html
                 i.bi.bi-eye.me-1
                 | Preview As...
 
-        
+        //- Quick Access: most-used menus + Search menu (bunk setting QUICK_ACCESS_ENABLED)
+        if quickAccess
+          +qaSidebar(quickAccess, title)
+
         // Dynamic Menu Grouping Logic - Unified approach
         //
         // A group_code can now hold BOTH flat top-level items (menus) AND one
@@ -184,11 +188,20 @@ html
             span.menu-group-name= name
             i.bi.bi-chevron-right.collapse-icon(id=`icon-${code}`)
 
-        mixin menuLink(m, extraStyle)
+        mixin menuAnchor(m, extraStyle)
           a.menu-item.submenu-item(href=m.url_path, class=(title === m.menu_name ? 'active' : ''), style=extraStyle)
             span.menu-item-icon
               i.bi(class=itemIcon(m.icon))
             | #{m.menu_name}
+
+        mixin menuLink(m, extraStyle)
+          if quickAccess
+            //- ☆ to pin the item to Quick Access
+            .qa-link-row
+              +menuAnchor(m, extraStyle)
+              +qaPin(m)
+          else
+            +menuAnchor(m, extraStyle)
 
         // Render all groups in database sequence order
         each group in sortedGroups
@@ -388,7 +401,12 @@ html
         // Auto-expand submenu if current page is in it — walk up every
         // ancestor .menu-submenu (innermost first) so a page nested two
         // levels deep (e.g. Accounting > Setup > Checklist) expands both.
-        const menuItems = document.querySelectorAll('.menu-item.active');
+        // Quick Access on: no group opens on the home page, or when the page is
+        // already highlighted in Quick Access, so the sidebar stays short.
+        const qaShown = !!(window.pmQA && window.pmQA.state.show);
+        const onHome = window.location.pathname === '/' || window.location.pathname === '/home';
+        const skipExpand = qaShown && (onHome || !!document.querySelector('#qaList .menu-item.active'));
+        const menuItems = skipExpand ? [] : document.querySelectorAll('#sidebar .menu-submenu .menu-item.active');
         menuItems.forEach(item => {
           let submenu = item.closest('.menu-submenu');
           while (submenu) {

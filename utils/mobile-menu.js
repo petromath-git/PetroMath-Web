@@ -26,6 +26,7 @@ function buildMobileMenuGroups(menuDetails) {
         if (!m.url_path || seenUrls.has(m.url_path)) return;
         seenUrls.add(m.url_path);
         group.items.push({
+            code: m.menu_code,
             name: m.menu_name,
             url: m.url_path,
             icon: (m.icon && m.icon !== 'bi-circle') ? m.icon : FALLBACK_ICON

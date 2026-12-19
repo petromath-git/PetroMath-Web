@@ -1,0 +1,299 @@
+//- Quick Access (services/quick-access-service.js): the user's most-used menus
+//- at the top of the sidebar, a Search menu box (Ctrl+K), and ☆ pin buttons on
+//- every menu item. The phone home page (/m) draws its own tiles from the same
+//- window.pmQA state (views/mobile-home.pug).
+//- Only rendered when res.locals.quickAccess is set (bunk setting
+//- QUICK_ACCESS_ENABLED = Y, and not a Cashier/Customer/TeleCaller).
+
+//- Sidebar block: search button, Quick Access list, edit panel
+mixin qaSidebar(qa, pageTitle)
+  style.
+    .qa-search-btn { display: flex; align-items: center; gap: 8px; width: calc(100% - 20px); margin: 12px 10px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #dee2e6; font-size: 13.5px; text-align: left; cursor: pointer; }
+    .qa-search-btn:hover, .qa-search-btn:focus { background: rgba(255,255,255,.12); color: #fff; }
+    .qa-search-btn .qa-kbd { margin-left: auto; background: rgba(255,255,255,.14); color: #f8f9fa; font-size: 11px; padding: 1px 6px; border-radius: 4px; }
+    .qa-section { --g1: #f4d03f; --g2: #f39c12; margin: 10px 10px 6px; border-radius: 10px; background: rgba(244,208,63,.07); border: 1px solid rgba(244,208,63,.35); padding: 2px 0 6px; }
+    .qa-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 4px 14px; }
+    .qa-title { font-size: 12.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: #f4d03f; display: flex; gap: 8px; align-items: center; }
+    .qa-edit-btn { background: none; border: 0; color: #f8f9fa; font-size: 13px; text-decoration: underline; padding: 2px 6px; cursor: pointer; }
+    .qa-row { display: flex; align-items: center; }
+    .qa-row > .menu-item { flex: 1; min-width: 0; padding-left: 12px; }
+    .qa-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qa-pinned { margin-left: auto; padding-left: 6px; color: #f4d03f; font-size: 10px; }
+    .qa-ctl { flex: none; width: 26px; height: 26px; margin-right: 4px; border-radius: 6px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.07); color: #fff; font-size: 12px; padding: 0; line-height: 1; cursor: pointer; }
+    .qa-ctl:hover, .qa-ctl:focus { background: rgba(255,255,255,.18); }
+    .qa-empty { padding: 6px 14px; color: #ced4da; font-size: 12.5px; }
+    .qa-edit-panel { margin: 6px 10px 2px; padding-top: 8px; border-top: 1px solid rgba(244,208,63,.3); color: #e9ecef; font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; }
+    .qa-edit-panel label { display: flex; gap: 8px; align-items: center; margin: 0; cursor: pointer; }
+    .qa-edit-panel .qa-hint { color: #ced4da; line-height: 1.4; }
+    .qa-count { background: #fff; color: #1f2937; border: 0; border-radius: 4px; padding: 1px 4px; font-size: 12.5px; }
+    .qa-reset { align-self: flex-start; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.28); color: #fff; border-radius: 6px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+    .qa-show-link { display: block; width: calc(100% - 20px); margin: 10px 10px 4px; background: none; border: 1px dashed rgba(244,208,63,.5); border-radius: 8px; color: #f4d03f; font-size: 12.5px; padding: 6px; cursor: pointer; }
+    .qa-link-row { display: flex; align-items: center; }
+    .qa-link-row > .menu-item { flex: 1; min-width: 0; }
+    .qa-pin { flex: none; background: none; border: 0; color: rgba(255,255,255,.6); padding: 4px 10px 4px 4px; opacity: 0; font-size: 13px; cursor: pointer; }
+    .qa-link-row:hover .qa-pin, .qa-pin:focus, .qa-pin.on { opacity: 1; }
+    .qa-pin.on { color: #f4d03f; }
+    .qa-section[hidden], .qa-edit-panel[hidden], .qa-show-link[hidden], .qa-pin[hidden], .qa-pal[hidden] { display: none !important; }
+    .qa-pal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2050; background: rgba(15,23,42,.5); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+    .qa-pal-box { width: 560px; max-width: 92vw; background: #fff; border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.3); overflow: hidden; }
+    .qa-pal-top { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; }
+    .qa-pal-top input { flex: 1; border: 0; outline: none; font-size: 16px; }
+    .qa-pal-close { background: none; border: 0; color: #6b7280; font-size: 15px; padding: 4px 8px; cursor: pointer; }
+    .qa-pal-label { font-size: 12px; color: #6b7280; padding: 8px 18px 4px; }
+    .qa-pal-list { max-height: 55vh; overflow-y: auto; padding: 0 8px 6px; }
+    .qa-pal-item { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 8px; color: #1f2937; text-decoration: none; font-size: 15px; }
+    .qa-pal-item:hover, .qa-pal-item.sel { background: #e8f0fe; color: #1f2937; text-decoration: none; }
+    .qa-pal-item i { color: #475569; width: 18px; text-align: center; }
+    .qa-pal-item small { margin-left: auto; color: #6b7280; font-size: 12px; }
+    .qa-pal-foot { font-size: 12px; color: #6b7280; padding: 8px 18px 10px; border-top: 1px solid #f1f5f9; }
+
+  button.qa-search-btn#qaSearchBtn(type="button" aria-label="Search menu (Ctrl+K)")
+    i.bi.bi-search(aria-hidden="true")
+    span Search menu…
+    span.qa-kbd(aria-hidden="true") Ctrl K
+
+  section.qa-section#qaSection(aria-label="Quick Access")
+    .qa-head
+      span.qa-title
+        i.bi.bi-star-fill(aria-hidden="true")
+        | Quick Access
+      button.qa-edit-btn#qaEditBtn(type="button") Edit
+    #qaList
+    .qa-edit-panel#qaEditPanel(hidden)
+      label
+        | Show
+        select.qa-count#qaCount(aria-label="Number of Quick Access items")
+          each n in [1, 2, 3, 4, 5, 6]
+            option(value=n)= n
+        | items
+      label
+        input#qaShowToggle(type="checkbox" checked)
+        | Show Quick Access in my menu
+      span.qa-hint Moving an item pins the list in that order. ✕ unpins a pinned item or hides a suggestion. ☆ next to any menu pins it.
+      button.qa-reset#qaReset(type="button") Reset to automatic
+  button.qa-show-link#qaShowLink(type="button" hidden) Show Quick Access
+
+  .qa-pal#qaPal(hidden role="dialog" aria-modal="true" aria-label="Search menu")
+    .qa-pal-box
+      .qa-pal-top
+        i.bi.bi-search(aria-hidden="true" style="color:#6b7280")
+        input#qaPalInput(type="text" placeholder="Type a menu name, e.g. dip, gst, bank" aria-label="Search menu" autocomplete="off")
+        button.qa-pal-close#qaPalClose(type="button" aria-label="Close") ✕
+      .qa-pal-label#qaPalLabel Your Quick Access
+      .qa-pal-list#qaPalList(role="listbox")
+      .qa-pal-foot ↑ ↓ to move · Enter opens · Esc closes
+
+  script.
+    window.pmQA = (function () {
+      var state = !{JSON.stringify(qa).replace(/</g, '\\u003c')};
+      var listeners = [];
+      var busy = false;
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+      function emit() { listeners.forEach(function (fn) { fn(state); }); }
+      function save(next) {
+        if (busy) return;
+        busy = true;
+        fetch('/quick-access/save', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pins: next.pins, hidden: next.hidden, show: next.show,
+                                 count: next.count != null ? next.count : state.count })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.success) throw new Error(d.error || 'Could not save.');
+          state = d.quickAccess; emit();
+        }).catch(function (e) {
+          alert('Quick Access: ' + e.message);
+        }).then(function () { busy = false; });
+      }
+      function codes() { return state.items.map(function (i) { return i.code; }); }
+      return {
+        get state() { return state; },
+        esc: esc,
+        onChange: function (fn) { listeners.push(fn); fn(state); },
+        refresh: emit,
+        move: function (i, d) {
+          var c = codes(), j = i + d;
+          if (j < 0 || j >= c.length) return;
+          var t = c[i]; c[i] = c[j]; c[j] = t;
+          save({ pins: c, hidden: state.hidden.filter(function (x) { return c.indexOf(x) < 0; }), show: state.show });
+        },
+        remove: function (code) {
+          var pinned = state.pins.indexOf(code) >= 0;
+          save({
+            pins: state.pins.filter(function (x) { return x !== code; }),
+            hidden: pinned ? state.hidden : state.hidden.concat([code]),
+            show: state.show
+          });
+        },
+        togglePin: function (code) {
+          var on = state.pins.indexOf(code) >= 0;
+          if (!on && state.pins.length >= state.count) {
+            alert('Quick Access shows ' + state.count + ' items and all are pinned. Unpin one, or show more items (Quick Access → Edit).');
+            return;
+          }
+          save({
+            pins: on ? state.pins.filter(function (x) { return x !== code; }) : state.pins.concat([code]),
+            hidden: state.hidden.filter(function (x) { return x !== code; }),
+            show: state.show
+          });
+        },
+        reset: function () { save({ pins: [], hidden: [], show: true }); },
+        setShow: function (v) { save({ pins: state.pins, hidden: state.hidden, show: !!v }); },
+        // Fewer items than pins: keep the first pins, so the order they chose wins
+        setCount: function (n) {
+          n = Math.max(1, Math.min(state.maxItems, parseInt(n, 10) || 3));
+          save({ pins: state.pins.slice(0, n), hidden: state.hidden, show: state.show, count: n });
+        }
+      };
+    })();
+
+    (function () {
+      var QA = window.pmQA, esc = QA.esc;
+      var currentTitle = !{JSON.stringify(pageTitle || '').replace(/</g, '\\u003c')};
+      var editing = false;
+      var list = document.getElementById('qaList');
+      var section = document.getElementById('qaSection');
+      var showLink = document.getElementById('qaShowLink');
+      var editBtn = document.getElementById('qaEditBtn');
+      var editPanel = document.getElementById('qaEditPanel');
+      var showToggle = document.getElementById('qaShowToggle');
+      var countSel = document.getElementById('qaCount');
+      countSel.addEventListener('change', function () { QA.setCount(countSel.value); });
+
+      function render(s) {
+        section.hidden = !s.show;
+        showLink.hidden = s.show;
+        editBtn.textContent = editing ? 'Done' : 'Edit';
+        editPanel.hidden = !editing;
+        showToggle.checked = s.show;
+        countSel.value = String(s.count);
+        list.innerHTML = s.items.length ? s.items.map(function (it, i) {
+          var ctl = editing
+            ? '<button type="button" class="qa-ctl" data-act="up" data-i="' + i + '" aria-label="Move ' + esc(it.name) + ' up">↑</button>' +
+              '<button type="button" class="qa-ctl" data-act="down" data-i="' + i + '" aria-label="Move ' + esc(it.name) + ' down">↓</button>' +
+              '<button type="button" class="qa-ctl" data-act="remove" data-code="' + esc(it.code) + '" aria-label="' + (it.pinned ? 'Unpin ' : 'Hide ') + esc(it.name) + '" title="' + (it.pinned ? 'Unpin' : 'Hide') + '">✕</button>'
+            : '';
+          return '<div class="qa-row"><a class="menu-item' + (it.name === currentTitle ? ' active' : '') + '" href="' + esc(it.url) + '">' +
+            '<span class="menu-item-icon"><i class="bi ' + esc(it.icon) + '" aria-hidden="true"></i></span>' +
+            '<span class="qa-name">' + esc(it.name) + '</span>' +
+            (it.pinned ? '<i class="bi bi-star-fill qa-pinned" role="img" aria-label="Pinned"></i>' : '') +
+            '</a>' + ctl + '</div>';
+        }).join('') : '<div class="qa-empty">Your most-used menus will show here.</div>';
+
+        document.querySelectorAll('#sidebar .qa-pin').forEach(function (b) {
+          var code = b.getAttribute('data-code');
+          var on = s.pins.indexOf(code) >= 0;
+          b.hidden = s.codes.indexOf(code) < 0;
+          b.classList.toggle('on', on);
+          b.innerHTML = '<i class="bi ' + (on ? 'bi-star-fill' : 'bi-star') + '" aria-hidden="true"></i>';
+          var label = on ? 'Unpin from Quick Access' : 'Pin to Quick Access';
+          b.setAttribute('aria-label', label);
+          b.setAttribute('title', label);
+        });
+      }
+
+      editBtn.addEventListener('click', function () { editing = !editing; render(QA.state); });
+      showToggle.addEventListener('change', function () { editing = false; QA.setShow(showToggle.checked); });
+      showLink.addEventListener('click', function () { QA.setShow(true); });
+      document.getElementById('qaReset').addEventListener('click', function () { QA.reset(); });
+      list.addEventListener('click', function (e) {
+        var b = e.target.closest('.qa-ctl');
+        if (!b) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'up') QA.move(+b.getAttribute('data-i'), -1);
+        else if (act === 'down') QA.move(+b.getAttribute('data-i'), 1);
+        else if (act === 'remove') QA.remove(b.getAttribute('data-code'));
+      });
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('#sidebar .qa-pin');
+        if (!b) return;
+        e.preventDefault();
+        QA.togglePin(b.getAttribute('data-code'));
+      });
+      // The star buttons sit further down the sidebar: wait for them
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { QA.onChange(render); });
+      } else {
+        QA.onChange(render);
+      }
+
+      // ---- Search menu (Ctrl+K) ----
+      var pal = document.getElementById('qaPal');
+      // The sidebar has a CSS transform, which makes position:fixed children
+      // fixed to the sidebar instead of the screen: move the box out of it.
+      document.body.appendChild(pal);
+      var input = document.getElementById('qaPalInput');
+      var palList = document.getElementById('qaPalList');
+      var palLabel = document.getElementById('qaPalLabel');
+      var index = null, results = [], sel = 0;
+
+      function buildIndex() {
+        var seen = {}, out = [];
+        document.querySelectorAll('#sidebar .menu-submenu a.menu-item').forEach(function (a) {
+          var href = a.getAttribute('href');
+          if (!href || seen[href]) return;
+          seen[href] = 1;
+          var sec = a.closest('.menu-section');
+          var grp = sec && sec.querySelector('.menu-group-name');
+          var ic = a.querySelector('.menu-item-icon i');
+          out.push({
+            name: a.textContent.trim(),
+            url: href,
+            group: grp ? grp.textContent.trim() : '',
+            icon: ic ? ic.className.replace(/\bbi\b/, '').trim() : 'bi-grid'
+          });
+        });
+        return out;
+      }
+      function search(text) {
+        var words = text.toLowerCase().split(/\s+/).filter(Boolean);
+        if (!words.length) return QA.state.items.map(function (i) { return { name: i.name, url: i.url, icon: i.icon, group: '' }; });
+        if (!index) index = buildIndex();
+        return index.map(function (m) {
+          var n = m.name.toLowerCase(), all = n + ' ' + m.group.toLowerCase();
+          if (!words.every(function (w) { return all.indexOf(w) >= 0; })) return null;
+          var score = n.indexOf(words[0]) === 0 ? 0 : (n.indexOf(words[0]) >= 0 ? 1 : 2);
+          return { m: m, score: score };
+        }).filter(Boolean).sort(function (a, b) { return a.score - b.score || a.m.name.localeCompare(b.m.name); })
+          .slice(0, 12).map(function (x) { return x.m; });
+      }
+      function draw() {
+        var text = input.value.trim();
+        results = search(text);
+        if (sel >= results.length) sel = 0;
+        palLabel.textContent = text ? (results.length ? 'Menus' : 'No menu matches. Only menus you can open are searched.') : 'Your Quick Access';
+        palList.innerHTML = results.map(function (m, i) {
+          return '<a class="qa-pal-item' + (i === sel ? ' sel' : '') + '" role="option" href="' + esc(m.url) + '">' +
+            '<i class="bi ' + esc(m.icon) + '" aria-hidden="true"></i><span>' + esc(m.name) + '</span>' +
+            (m.group ? '<small>' + esc(m.group) + '</small>' : '') + '</a>';
+        }).join('');
+      }
+      function openPal() { pal.hidden = false; input.value = ''; sel = 0; draw(); input.focus(); }
+      function closePal() { pal.hidden = true; }
+
+      document.getElementById('qaSearchBtn').addEventListener('click', openPal);
+      document.getElementById('qaPalClose').addEventListener('click', closePal);
+      pal.addEventListener('click', function (e) { if (e.target === pal) closePal(); });
+      input.addEventListener('input', function () { sel = 0; draw(); });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (results.length) { sel = (sel + 1) % results.length; draw(); } }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); if (results.length) { sel = (sel - 1 + results.length) % results.length; draw(); } }
+        else if (e.key === 'Enter') { e.preventDefault(); if (results[sel]) window.location.href = results[sel].url; }
+        else if (e.key === 'Escape') { closePal(); }
+      });
+      document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+          e.preventDefault();
+          if (pal.hidden) openPal(); else closePal();
+        }
+      });
+    })();
+
+//- ☆ beside a sidebar menu item (state filled in by the script above)
+mixin qaPin(m)
+  button.qa-pin(type="button" data-code=m.menu_code aria-label="Pin to Quick Access" title="Pin to Quick Access")
+    i.bi.bi-star(aria-hidden="true")
