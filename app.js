@@ -442,6 +442,16 @@ app.use(require('express-session')({
 app.use(passport.initialize());
 app.use(passport.session());
 
+// Desktop page on a phone (testing): ?pmDesktop=1 keeps the sidebar layout and /home for the rest of this
+// login; ?pmDesktop=0 goes back. Logging in again starts a fresh session, so it resets then too.
+app.use(function (req, res, next) {
+    if (req.session && req.query && (req.query.pmDesktop === '1' || req.query.pmDesktop === '0')) {
+        req.session.forceDesktop = req.query.pmDesktop === '1';
+    }
+    res.locals.isPhone = isPhone(req);
+    next();
+});
+
 // Rolling session: extend the expiry on activity so a live user isn't logged out
 // mid-shift, but only touch/re-save the session at most once per 30 min instead of
 // on every single request.
