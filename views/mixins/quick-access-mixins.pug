@@ -25,6 +25,7 @@ mixin qaSidebar(qa, pageTitle)
     .qa-edit-panel { margin: 6px 10px 2px; padding-top: 8px; border-top: 1px solid rgba(244,208,63,.3); color: #e9ecef; font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; }
     .qa-edit-panel label { display: flex; gap: 8px; align-items: center; margin: 0; cursor: pointer; }
     .qa-edit-panel .qa-hint { color: #ced4da; line-height: 1.4; }
+    .qa-count { background: #fff; color: #1f2937; border: 0; border-radius: 4px; padding: 1px 4px; font-size: 12.5px; }
     .qa-reset { align-self: flex-start; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.28); color: #fff; border-radius: 6px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
     .qa-show-link { display: block; width: calc(100% - 20px); margin: 10px 10px 4px; background: none; border: 1px dashed rgba(244,208,63,.5); border-radius: 8px; color: #f4d03f; font-size: 12.5px; padding: 6px; cursor: pointer; }
     .qa-link-row { display: flex; align-items: center; }
@@ -60,6 +61,12 @@ mixin qaSidebar(qa, pageTitle)
     #qaList
     .qa-edit-panel#qaEditPanel(hidden)
       label
+        | Show
+        select.qa-count#qaCount(aria-label="Number of Quick Access items")
+          each n in [1, 2, 3, 4, 5, 6]
+            option(value=n)= n
+        | items
+      label
         input#qaShowToggle(type="checkbox" checked)
         | Show Quick Access in my menu
       span.qa-hint Moving an item pins the list in that order. ✕ unpins a pinned item or hides a suggestion. ☆ next to any menu pins it.
@@ -93,7 +100,8 @@ mixin qaSidebar(qa, pageTitle)
         fetch('/quick-access/save', {
           method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pins: next.pins, hidden: next.hidden, show: next.show })
+          body: JSON.stringify({ pins: next.pins, hidden: next.hidden, show: next.show,
+                                 count: next.count != null ? next.count : state.count })
         }).then(function (r) { return r.json(); }).then(function (d) {
           if (!d.success) throw new Error(d.error || 'Could not save.');
           state = d.quickAccess; emit();
@@ -123,8 +131,8 @@ mixin qaSidebar(qa, pageTitle)
         },
         togglePin: function (code) {
           var on = state.pins.indexOf(code) >= 0;
-          if (!on && state.pins.length >= state.maxItems) {
-            alert('You can pin up to ' + state.maxItems + ' menus. Unpin one first (Quick Access → Edit).');
+          if (!on && state.pins.length >= state.count) {
+            alert('Quick Access shows ' + state.count + ' items and all are pinned. Unpin one, or show more items (Quick Access → Edit).');
             return;
           }
           save({
@@ -134,7 +142,12 @@ mixin qaSidebar(qa, pageTitle)
           });
         },
         reset: function () { save({ pins: [], hidden: [], show: true }); },
-        setShow: function (v) { save({ pins: state.pins, hidden: state.hidden, show: !!v }); }
+        setShow: function (v) { save({ pins: state.pins, hidden: state.hidden, show: !!v }); },
+        // Fewer items than pins: keep the first pins, so the order they chose wins
+        setCount: function (n) {
+          n = Math.max(1, Math.min(state.maxItems, parseInt(n, 10) || 3));
+          save({ pins: state.pins.slice(0, n), hidden: state.hidden, show: state.show, count: n });
+        }
       };
     })();
 
@@ -148,6 +161,8 @@ mixin qaSidebar(qa, pageTitle)
       var editBtn = document.getElementById('qaEditBtn');
       var editPanel = document.getElementById('qaEditPanel');
       var showToggle = document.getElementById('qaShowToggle');
+      var countSel = document.getElementById('qaCount');
+      countSel.addEventListener('change', function () { QA.setCount(countSel.value); });
 
       function render(s) {
         section.hidden = !s.show;
@@ -155,6 +170,7 @@ mixin qaSidebar(qa, pageTitle)
         editBtn.textContent = editing ? 'Done' : 'Edit';
         editPanel.hidden = !editing;
         showToggle.checked = s.show;
+        countSel.value = String(s.count);
         list.innerHTML = s.items.length ? s.items.map(function (it, i) {
           var ctl = editing
             ? '<button type="button" class="qa-ctl" data-act="up" data-i="' + i + '" aria-label="Move ' + esc(it.name) + ' up">↑</button>' +
