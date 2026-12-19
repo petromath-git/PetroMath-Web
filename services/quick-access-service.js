@@ -10,6 +10,7 @@
 //      Distinct days, not hits, so a report refreshed 40 times in one sitting
 //      does not push out Day Close, opened once every day. Needs 3+ days.
 //   3. Then what everyone at this bunk uses most (fills the list for new users).
+// The user picks how many to show (COUNT row, default 3).
 // Menus the user hid (HIDE) are never suggested. Only menus in the user's own
 // menu (req.user.menuDetails) can appear, so access rules still apply.
 //
@@ -21,14 +22,16 @@ const { QueryTypes } = require('sequelize');
 const requestCache = require('../utils/request-cache');
 const { getLocationConfigValue } = require('../utils/location-config');
 
-const MAX_ITEMS = 6;            // sidebar; the phone shows the first PHONE_ITEMS
-const PHONE_ITEMS = 4;
+const MAX_ITEMS = 6;            // most a user can choose to show
+const DEFAULT_COUNT = 3;        // shown until the user picks another number (Edit → Show N items)
+const PHONE_ITEMS = 4;          // the phone shows min(count, PHONE_ITEMS)
 const MIN_DAYS = 3;
 const LOOKBACK_DAYS = 30;
 const USER_TTL_MS = 10 * 60 * 1000;
 const BUNK_TTL_MS = 30 * 60 * 1000;
-// Home pages are a click away already; never use a slot on them
-const SKIP_PATHS = new Set(['/', '/home', '/m', '/home-customer', '/dsm-entry', '/logout', '/help']);
+// Never use a slot on these. /home (Cashier Shift) is allowed: it is the
+// screen most people use most.
+const SKIP_PATHS = new Set(['/', '/m', '/home-customer', '/dsm-entry', '/logout', '/help']);
 // Roles with a single-purpose landing page (same list as the phone tile home)
 const EXCLUDED_ROLES = new Set(['Cashier', 'Customer', 'TeleCaller']);
 
@@ -129,6 +132,8 @@ async function compute(user) {
     const pins = prefs.filter(p => p.pref_type === 'PIN' && byCode[p.menu_code]).map(p => p.menu_code);
     const hidden = prefs.filter(p => p.pref_type === 'HIDE').map(p => p.menu_code);
     const show = !prefs.some(p => p.pref_type === 'OFF');
+    const countRow = prefs.find(p => p.pref_type === 'COUNT');
+    const count = countRow ? Math.min(MAX_ITEMS, Math.max(1, Number(countRow.sequence) || DEFAULT_COUNT)) : DEFAULT_COUNT;
 
     const myDays = daysByMenu(mine, menus);
     const bunkDays = daysByMenu(bunk, menus);
@@ -136,7 +141,7 @@ async function compute(user) {
     const items = [];
     const taken = new Set();
     const add = (code, why) => {
-        if (items.length >= MAX_ITEMS || taken.has(code) || !byCode[code]) return;
+        if (items.length >= count || taken.has(code) || !byCode[code]) return;
         if (why !== 'pinned' && hidden.includes(code)) return;
         taken.add(code);
         items.push(Object.assign({}, byCode[code], { why, pinned: why === 'pinned', days: myDays[code] || 0 }));
@@ -146,7 +151,7 @@ async function compute(user) {
         .sort((a, b) => myDays[b] - myDays[a]).forEach(c => add(c, 'used'));
     Object.keys(bunkDays).sort((a, b) => bunkDays[b] - bunkDays[a]).forEach(c => add(c, 'bunk'));
 
-    return { items, pins, hidden, show, codes: menus.map(m => m.code) };
+    return { items, pins, hidden, show, count, codes: menus.map(m => m.code) };
 }
 
 function cacheKey(user) {
@@ -162,7 +167,7 @@ async function getQuickAccess(user) {
 }
 
 // Replace the user's choices for this location with the given ones.
-async function savePrefs(user, { pins, hidden, show }) {
+async function savePrefs(user, { pins, hidden, show, count }) {
     const allowed = new Set(leafMenus(user.menuDetails).map(m => m.code));
     const clean = (list) => Array.from(new Set((Array.isArray(list) ? list : [])
         .filter(c => typeof c === 'string' && allowed.has(c))));
@@ -173,6 +178,8 @@ async function savePrefs(user, { pins, hidden, show }) {
     pinList.forEach((c, i) => rows.push([c, 'PIN', i]));
     hideList.forEach(c => rows.push([c, 'HIDE', 0]));
     if (show === false) rows.push(['*', 'OFF', 0]);
+    const n = parseInt(count, 10);
+    if (n >= 1 && n <= MAX_ITEMS && n !== DEFAULT_COUNT) rows.push(['#COUNT', 'COUNT', n]);
 
     await db.sequelize.transaction(async (t) => {
         await db.sequelize.query('DELETE FROM m_user_menu_pref WHERE person_id = ? AND location_code = ?',
@@ -196,8 +203,9 @@ function toClient(qa) {
         pins: qa.pins,
         hidden: qa.hidden,
         show: qa.show,
+        count: qa.count,
         codes: qa.codes,   // menus that can be pinned
-        phoneItems: qa.phoneItems,
+        phoneItems: Math.min(qa.count, qa.phoneItems),
         maxItems: qa.maxItems
     };
 }
