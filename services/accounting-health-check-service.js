@@ -495,7 +495,7 @@ const CHECKS = [
         code: 'P06', stage: 'PRE', severity: 'fail',
         title: 'Oil-company (SAP) purchases without a tank invoice',
         why: 'Every load on the oil company\'s statement needs its tank invoice in PetroMath. A missing invoice leaves its litres out of book stock and its cost out of purchases, so profit is overstated.',
-        fix: 'Upload the tank invoice for each listed SAP debit (same date and amount). A cancelled load must have no invoice in PetroMath.',
+        fix: 'Upload the tank invoice for each listed SAP debit (same date and amount); a BPCL lube line needs its lube invoice. A cancelled load must have no invoice in PetroMath.',
         fixUrl: '/tank-invoice',
         run: async c => {
             // Purchase = any SAP debit >= 50,000 that is not a fee / charge / TDS / rent / interest / penalty /
@@ -519,10 +519,20 @@ const CHECKS = [
                 WHERE b.location_code = :loc AND b.is_oil_company = 'Y' AND t.credit_amount >= 50000
                   AND t.trans_date BETWEEN :from AND DATE_ADD(:to, INTERVAL 10 DAY)
                 ORDER BY t.trans_date, t.t_bank_id`, c.r);
+            // BPCL supplies lubes itself, so its lube invoices sit on the same statement as fuel loads.
+            // Count a lube invoice only when its supplier is the oil-company account's own supplier:
+            // IOCL lubes come through distributors and never appear on the SAP statement.
             const invoices = await q(`
-                SELECT id, invoice_number, DATE_FORMAT(invoice_date,'%Y-%m-%d') invoice_date, total_invoice_amount amount
+                SELECT CONCAT('T', id) id, invoice_number, DATE_FORMAT(invoice_date,'%Y-%m-%d') invoice_date, total_invoice_amount amount
                 FROM t_tank_invoice
                 WHERE location_id = :loc AND invoice_date BETWEEN DATE_SUB(:from, INTERVAL 3 DAY) AND DATE_ADD(:to, INTERVAL 3 DAY)
+                UNION ALL
+                SELECT CONCAT('L', h.lubes_hdr_id), h.invoice_number, DATE_FORMAT(h.invoice_date,'%Y-%m-%d'), h.invoice_amount
+                FROM t_lubes_inv_hdr h
+                WHERE h.location_code = :loc AND h.closing_status = 'CLOSED'
+                  AND h.invoice_date BETWEEN DATE_SUB(:from, INTERVAL 3 DAY) AND DATE_ADD(:to, INTERVAL 3 DAY)
+                  AND h.supplier_id IN (SELECT b.supplier_id FROM m_bank b
+                                        WHERE b.location_code = :loc AND b.is_oil_company = 'Y' AND b.supplier_id IS NOT NULL)
                 ORDER BY invoice_date, id`, c.r);
 
             const days = d => Date.parse(String(d).slice(0, 10)) / 864e5;
