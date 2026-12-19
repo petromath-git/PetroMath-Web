@@ -440,9 +440,14 @@ async function drillSalesGst(locationCode, fy, params) {
     if (!mon || !/^(\d+|NONE|GST:[\d.?]+)$/.test(key)) throw new Error('Bad drill-down parameters');
     const monStart = `${mon}-01`;
     const monEnd = new Date(Date.UTC(+mon.slice(0, 4), +mon.slice(5, 7), 0)).toISOString().slice(0, 10);
-    const from = day || (monStart > fy.start_date ? monStart : fy.start_date);
-    const to = day || (monEnd < fy.end_date ? monEnd : fy.end_date);
+    // The run's From / To (when given) cut the month, so a part-month run drills into the same days.
+    const iso = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
+    const lo = [monStart, fy.start_date, iso(params.from)].filter(Boolean).sort().pop();
+    const hi = [monEnd, fy.end_date, iso(params.to)].filter(Boolean).sort()[0];
+    const from = day || lo;
+    const to = day || hi;
     if (from < fy.start_date || to > fy.end_date) throw new Error('Date is outside the financial year');
+    if (from > to) throw new Error('Nothing in this month falls inside the chosen dates');
 
     const tol = (await getBand(locationCode, 'HC_SALES_GST_TOL'))[1];
     const { lines, keyLabel } = await salesGstLines(locationCode, from, to);
