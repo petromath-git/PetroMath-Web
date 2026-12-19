@@ -1616,24 +1616,41 @@ router.get('/health-check', [isLoginEnsured, security.hasPermission('VIEW_GL_ACC
         const fyId  = parseInt(req.query.fy_id, 10);
         let fy      = years.find(y => y.fy_id === fyId) || years.find(y => y.is_current) || years[0] || null;
 
-        // Month mode: the month's FY replaces the FY dropdown's choice.
-        const isMonth = req.query.period === 'month';
-        const lastMonth = moment().subtract(1, 'month');
-        const selMonth = parseInt(req.query.month, 10) || (lastMonth.month() + 1);
-        const selYear  = parseInt(req.query.year, 10) || lastMonth.year();
+        // Period = From / To dates (the shared Period dropdown fills them). Older links still work:
+        // period=month&month=&year= is that month, period=fy&fy_id= is that whole year.
+        const isoDate = s => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') && moment(s, 'YYYY-MM-DD', true).isValid()) ? s : null;
+        let from = isoDate(req.query.from_date), to = isoDate(req.query.to_date);
+        let range = ['month_year', 'this_month', 'last_month', 'this_fy', 'last_fy', 'custom'].includes(req.query.range) ? req.query.range : null;
+        if ((!from || !to) && req.query.period === 'month') {
+            const lastMonth = moment().subtract(1, 'month');
+            const mStart = moment.utc({ year: parseInt(req.query.year, 10) || lastMonth.year(), month: (parseInt(req.query.month, 10) || (lastMonth.month() + 1)) - 1, day: 1 });
+            from = mStart.format('YYYY-MM-DD');
+            to = mStart.clone().endOf('month').format('YYYY-MM-DD');
+            range = 'month_year';
+        }
+        if ((!from || !to) && fy) {
+            // Whole FY when a year was picked; otherwise this FY up to today, since later months have no data yet.
+            const today = moment().format('YYYY-MM-DD');
+            from = fy.start_date;
+            to = (req.query.period === 'fy' || today > fy.end_date) ? fy.end_date : today;
+            range = range || (to === fy.end_date ? 'custom' : 'this_fy');
+        }
+        range = range || 'custom';
+
         let period = null, periodError = null;
-        if (isMonth) {
-            const mStart = moment.utc({ year: selYear, month: selMonth - 1, day: 1 });
-            const from = mStart.format('YYYY-MM-DD');
-            const to   = mStart.clone().endOf('month').format('YYYY-MM-DD');
-            const monthFy = years.find(y => y.start_date <= from && y.end_date >= to);
-            if (monthFy) {
-                fy = monthFy;
-                period = { from, to };
+        if (from && to) {
+            const rangeFy = years.find(y => y.start_date <= from && y.end_date >= to);
+            if (from > to) {
+                periodError = 'From Date is after To Date.';
+            } else if (!rangeFy) {
+                periodError = `${moment(from).format('DD-MMM-YYYY')} to ${moment(to).format('DD-MMM-YYYY')} is not inside one financial year set up for ${locationCode}. Pick dates within a single year (01-Apr to 31-Mar).`;
             } else {
-                periodError = `${mStart.format('MMM-YYYY')} is not inside a financial year set up for ${locationCode}.`;
+                fy = rangeFy;
+                period = { from, to };
             }
         }
+        const isMonth = !!period && from.slice(0, 7) === to.slice(0, 7);
+        const isFullMonth = isMonth && from.endsWith('-01') && to === moment(from).endOf('month').format('YYYY-MM-DD');
 
         let report = null;
         if (fy && req.query.run === '1' && !periodError) {
@@ -1642,24 +1659,17 @@ router.get('/health-check', [isLoginEnsured, security.hasPermission('VIEW_GL_ACC
             report.ranAt = moment().format('DD-MMM-YYYY HH:mm');
         }
 
-        const yearOptions = [];
-        years.forEach(y => {
-            for (let yr = +y.start_date.slice(0, 4); yr <= Math.min(+y.end_date.slice(0, 4), moment().year()); yr++) {
-                if (!yearOptions.includes(yr)) yearOptions.push(yr);
-            }
-        });
-        yearOptions.sort((a, b) => b - a);
-
+        const span = (from && to) ? `${moment(from).format('DD-MMM-YYYY')} to ${moment(to).format('DD-MMM-YYYY')}` : '';
         res.render('gl-health-check', {
             title:    'Accounting Health Check',
             user:     req.user,
             config:   require('../config/app-config').APP_CONFIGS,
             years,
             fy,
-            fyLabel:  period ? `${moment(period.from).format('DD-MMM-YYYY')} to ${moment(period.to).format('DD-MMM-YYYY')} (${fy.fy_name})`
-                    : fy ? `${moment(fy.start_date).format('DD-MMM-YYYY')} to ${moment(fy.end_date).format('DD-MMM-YYYY')}` : '',
-            periodLabel: period ? moment(period.from).format('MMM-YYYY') : (fy ? fy.fy_name : ''),
-            isMonth, selMonth, selYear, yearOptions, periodError,
+            fyLabel:  fy ? `${span} (${fy.fy_name})` : span,
+            periodLabel: isFullMonth ? moment(from).format('MMM-YYYY') : span,
+            fromDate: from || '', toDate: to || '', range,
+            isMonth, periodError,
             report,
             messages: req.flash()
         });
