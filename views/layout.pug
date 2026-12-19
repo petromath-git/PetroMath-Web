@@ -111,7 +111,31 @@ html
           //- Phones: the open sidebar covers the whole screen, so it needs its own close
           button.sidebar-close#sidebarClose(type="button" aria-label="Close menu")
             i.bi.bi-x-lg
-          a.sidebar-logo(href="/") PetroMath
+          //- Logo doodle: a fuel drop falls into the "o", then a soft wave runs through the letters.
+          //- Plays once per browser session and again on hover; still otherwise.
+          a.sidebar-logo#pmLogo(href="/" aria-label="PetroMath")
+            each ch, i in 'PetroMath'.split('')
+              span.pm-l(style=`--i:${i}` aria-hidden="true" class=(i === 4 ? 'pm-o' : ''))
+                | #{ch}
+                if i === 4
+                  span.pm-drop
+          script.
+            (function () {
+              var el = document.getElementById('pmLogo');
+              if (!el) return;
+              var last = el.querySelector('.pm-l:last-of-type');
+              function play() {
+                if (el.classList.contains('pm-play')) return;
+                el.classList.add('pm-play');
+              }
+              last.addEventListener('animationend', function () { el.classList.remove('pm-play'); });
+              el.addEventListener('mouseenter', play);
+              try {
+                if (sessionStorage.getItem('pmLogoPlayed')) return;
+                sessionStorage.setItem('pmLogoPlayed', '1');
+              } catch (e) {}
+              setTimeout(play, 400);
+            })();
           .sidebar-user
             | Logged in as #{user.Person_Name}
             br

@@ -1355,6 +1355,47 @@ body {
   text-decoration: none;
 }
 
+/* Logo doodle: a drop falls into the "o", then a soft wave runs left to right (~1.5s, no loop) */
+.sidebar-logo .pm-l {
+  display: inline-block;
+}
+.sidebar-logo .pm-o {
+  position: relative;
+}
+.sidebar-logo .pm-drop {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 6px;
+  height: 8px;
+  margin-left: -3px;
+  background: #e67e22;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  opacity: 0;
+  pointer-events: none;
+}
+.sidebar-logo.pm-play .pm-drop {
+  animation: pm-drop-fall 0.5s ease-in forwards;
+}
+.sidebar-logo.pm-play .pm-l {
+  animation: pm-wave 0.5s ease-in-out both;
+  animation-delay: calc(0.45s + var(--i) * 0.06s);
+}
+@keyframes pm-drop-fall {
+  0%   { transform: translateY(-14px) scale(0.8); opacity: 0; }
+  30%  { opacity: 1; }
+  85%  { transform: translateY(12px) scale(1); opacity: 1; }
+  100% { transform: translateY(14px) scale(0.2); opacity: 0; }
+}
+@keyframes pm-wave {
+  0%, 100% { transform: translateY(0); color: inherit; }
+  40%      { transform: translateY(-3px); color: #e67e22; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-logo.pm-play .pm-drop,
+  .sidebar-logo.pm-play .pm-l { animation: none; }
+}
+
 .sidebar-user {
   color: rgba(6, 6, 6, 0.624);
   font-size: 12px;
