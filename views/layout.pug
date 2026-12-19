@@ -163,7 +163,7 @@ html
                 if pmFest.kite
                   .pm-kite
                     <svg width="18" height="34" viewBox="0 0 18 34"><path d="M9 1L17 10 9 22 1 10Z" fill="#e03131"/><path d="M9 1L17 10H9ZM9 22L1 10H9Z" fill="#1e40af"/><path d="M9 1V22M1 10H17" stroke="#fff" stroke-width=".7"/><path d="M9 22C7 25 11 27 9 30S8 33 10 34" stroke="#495057" stroke-width=".7" fill="none"/><path d="M7 25.5l2 .8-2 .8ZM11 29l-2 .8 2 .8Z" fill="#f08c00"/></svg>
-          //- Festival intro (Pongal bullock cart): crosses the whole header once per browser session, then the
+          //- Festival intro (Pongal bullock cart): crosses the whole header at most once a minute, then the
           //- regular doodle plays. The image is fetched only when the intro runs (data-src).
           if pmFest && pmFest.intro
             .pm-intro-run(aria-hidden="true")
@@ -194,16 +194,21 @@ html
                 try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {}
                 setTimeout(function () { hdr.classList.remove('pm-play'); busy = false; }, hdr.getAttribute('data-fest') ? 5500 : 3700);
               }
-              // Festival intro: once per browser session; waits for its image (skipped if it hasn't loaded in 4 s)
+              // Festival intro: at most once a minute (tracked across pages like pmLogoLast), always followed by the
+              // regular doodle. It never overlaps the doodle: both run only when !busy, and the doodle holds off
+              // when the intro is under 8 s away, so the doodle doesn't play twice back to back.
+              // Waits for its image (skipped if it hasn't loaded in 4 s).
               var introImg = hdr.querySelector('.pm-intro-img');
-              var IKEY = 'pmIntro:' + hdr.getAttribute('data-fest');
-              function introDue() {
-                if (!introImg) return false;
-                try { return !sessionStorage.getItem(IKEY); } catch (e) { return false; }
+              var IKEY = 'pmIntroLast:' + hdr.getAttribute('data-fest'), IGAP = 60000;
+              function introIn() {
+                if (!introImg) return Infinity;
+                var last = 0;
+                try { last = +sessionStorage.getItem(IKEY) || 0; } catch (e) { return Infinity; }
+                return Math.max(0, IGAP - (Date.now() - last));
               }
               function playIntro() {
                 busy = true;
-                try { sessionStorage.setItem(IKEY, '1'); } catch (e) {}
+                try { sessionStorage.setItem(IKEY, String(Date.now())); } catch (e) {}
                 var started = false;
                 function go() {
                   if (started) return;
@@ -223,9 +228,15 @@ html
                 introImg.src = introImg.getAttribute('data-src');
                 if (introImg.complete && introImg.naturalWidth) go();
               }
+              function tick() {
+                if (busy || document.hidden) return;
+                var wait = introIn();
+                if (wait === 0) playIntro();
+                else if (due() && wait > 8000) play();
+              }
               logo.addEventListener('mouseenter', play);
-              setTimeout(function () { if (introDue()) playIntro(); else if (due()) play(); }, 600);
-              setInterval(function () { if (!document.hidden && due()) play(); }, 5000);
+              setTimeout(tick, 600);
+              setInterval(tick, 5000);
             })();
           .sidebar-user
             | Logged in as #{user.Person_Name}

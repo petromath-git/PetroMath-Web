@@ -1,14 +1,16 @@
 // Festival extras for the sidebar logo doodle (layout.pug #pmLogo, style.css "Logo doodle").
 //   Christmas (24-25 Dec)            → Santa hat on the "P" and on the car, greeting
 //   New Year  (31 Dec - 1 Jan)        → fireworks, greeting with the new year
-//   Pongal    (13-16 Jan, Bhogi→Kaanum) → bullock-cart intro across the header (once per browser session),
+//   Pongal    (13-16 Jan, Bhogi→Kaanum) → bullock-cart intro across the header (at most once a minute),
 //                                         then the regular doodle, greeting
 //   Sankranti (same days, bunks in Telangana / Andhra Pradesh) → fireworks + a kite, greeting
 // Dates are India time (the server runs on UTC). Preview any of them with ?pmFest=xmas|newyear|pongal|sankranti.
+// Off switch: m_location_config FESTIVAL_DOODLE_ENABLED = N ('*' or per bunk; default Y; takes effect within a minute).
 // `intro` = image in public/images that crosses the whole header before the regular doodle.
 const db = require('../db/db-connection');
 const { QueryTypes } = require('sequelize');
 const requestCache = require('./request-cache');
+const { getLocationConfigValue } = require('./location-config');
 
 const FESTS = {
     xmas:      { key: 'xmas',      greet: 'Merry Christmas!', hat: true },
@@ -52,13 +54,25 @@ async function festivalFor(req) {
     const preview = req.query && FESTS[req.query.pmFest];
     if (preview) return withYear(preview, newYear);
 
-    if (m === 12 && (d === 24 || d === 25)) return FESTS.xmas;
-    if ((m === 12 && d === 31) || (m === 1 && d === 1)) return withYear(FESTS.newyear, newYear);
-    if (m === 1 && d >= 13 && d <= 16) {
-        const loc = req.user && req.user.location_code;
-        return (await isSankrantiBunk(loc)) ? FESTS.sankranti : FESTS.pongal;
-    }
-    return null;
+    const isXmas = m === 12 && (d === 24 || d === 25);
+    const isNewYear = (m === 12 && d === 31) || (m === 1 && d === 1);
+    const isHarvest = m === 1 && d >= 13 && d <= 16;
+    if (!isXmas && !isNewYear && !isHarvest) return null;
+
+    // Switch-off: FESTIVAL_DOODLE_ENABLED = N for one bunk or '*' (checked on festival days only; the preview link above ignores it)
+    const loc = req.user && req.user.location_code;
+    if (!(await festivalsEnabled(loc))) return null;
+
+    if (isXmas) return FESTS.xmas;
+    if (isNewYear) return withYear(FESTS.newyear, newYear);
+    return (await isSankrantiBunk(loc)) ? FESTS.sankranti : FESTS.pongal;
+}
+
+async function festivalsEnabled(locationCode) {
+    const code = locationCode || '*';
+    const val = await requestCache.getOrLoad('config:FESTIVAL_DOODLE_ENABLED:' + code, 60_000,
+        () => getLocationConfigValue(code, 'FESTIVAL_DOODLE_ENABLED', 'Y'));
+    return String(val || 'Y').trim().toUpperCase() !== 'N';
 }
 
 // Page loads only; never blocks the page.
