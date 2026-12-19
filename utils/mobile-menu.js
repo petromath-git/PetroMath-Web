@@ -57,7 +57,10 @@ function buildMobileMenuGroups(menuDetails) {
 }
 
 // Phones get the tile home; tablets/desktops keep the existing landing page.
+// req.session.forceDesktop (set by ?pmDesktop=1, app.js) treats a phone as a desktop for that login,
+// for testing the desktop page on a phone whose browser has no working "Desktop site" option.
 function isPhone(req) {
+    if (req.session && req.session.forceDesktop) return false;
     const ua = (req.headers && req.headers['user-agent']) || '';
     return /Mobi|Android.+Mobile|iPhone|iPod/i.test(ua);
 }
