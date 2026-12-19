@@ -1458,6 +1458,96 @@ body {
   .pm-play .pm-pump, .pm-play .pm-drop, .pm-play .pm-gauge, .pm-play .pm-gf, .pm-play .pm-n, .pm-play .pm-ck, .pm-play .sidebar-user { animation: none; }
 }
 
+/* Festival extras (utils/festival-doodle.js adds .pm-fest .pm-fest-<key> to .sidebar-header).
+   The run is longer on festival days (5.4s): the car run is unchanged, then the greeting shows
+   where the "Logged in as" lines were, with fireworks over the logo. */
+.pm-hat { position: absolute; display: block; pointer-events: none; }
+.sidebar-logo .pm-pslot { position: relative; display: inline-block; }
+.pm-hat-p { left: -5px; top: -8px; width: 19px; height: 16px; transform: rotate(-18deg); }
+.pm-hat-car { left: 21px; top: -10px; width: 15px; height: 13px; transform: rotate(-8deg); }
+.pm-fest-xmas .pm-lane { top: -10px; height: 38px; }        /* room for the hat above the car roof */
+.pm-fest-xmas .pm-drop { top: 10px; }
+.pm-fest-xmas .pm-gauge { top: 12px; }
+.pm-greet {
+  position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; opacity: 0;
+  font-size: 13px; font-weight: 700; color: #1e40af; letter-spacing: .2px; white-space: nowrap;
+}
+.canary-instance .pm-greet { color: #fff; }
+.pm-fx { position: absolute; left: 0; right: 0; top: -52px; height: 84px; z-index: 3; pointer-events: none; }
+.pm-fw { position: absolute; width: 0; height: 0; }
+.pm-fw:nth-child(1) { left: 22%; top: 30px; --c1: #1e40af; --c2: #e03131; }
+.pm-fw:nth-child(2) { left: 56%; top: 14px; --c1: #c2255c; --c2: #1e40af; }
+.pm-fw:nth-child(3) { left: 82%; top: 36px; --c1: #2f9e44; --c2: #e03131; }
+.pm-fw b { position: absolute; left: -1px; top: 0; width: 2px; height: 7px; border-radius: 1px; background: var(--c1); opacity: 0; }
+.pm-fw i {
+  position: absolute; left: -.8px; top: -2.5px; width: 1.6px; height: 5px; border-radius: 1px;
+  background: var(--c1); opacity: 0; transform: rotate(var(--a)) translateY(0);
+}
+.pm-fw i:nth-child(odd) { background: var(--c2); --d: -10px; }
+.pm-fw i:nth-child(2)  { --a: 0deg; }   .pm-fw i:nth-child(3)  { --a: 30deg; }  .pm-fw i:nth-child(4)  { --a: 60deg; }
+.pm-fw i:nth-child(5)  { --a: 90deg; }  .pm-fw i:nth-child(6)  { --a: 120deg; } .pm-fw i:nth-child(7)  { --a: 150deg; }
+.pm-fw i:nth-child(8)  { --a: 180deg; } .pm-fw i:nth-child(9)  { --a: 210deg; } .pm-fw i:nth-child(10) { --a: 240deg; }
+.pm-fw i:nth-child(11) { --a: 270deg; } .pm-fw i:nth-child(12) { --a: 300deg; } .pm-fw i:nth-child(13) { --a: 330deg; }
+.pm-kite { position: absolute; right: 14px; top: 2px; width: 18px; height: 34px; opacity: 0; transform-origin: 50% 100%; }
+.pm-kite svg { display: block; }
+
+.pm-fest.pm-play .sidebar-user { animation: pm-userfade-fest 5.4s both; }
+.pm-play .pm-greet { animation: pm-greet 5.4s both; }
+.pm-play .pm-fw b { animation: pm-fw-rocket 1.3s both; }
+.pm-play .pm-fw i { animation: pm-fw-spark 1.3s both; }
+.pm-play .pm-fw:nth-child(1) b, .pm-play .pm-fw:nth-child(1) i { animation-delay: 2.5s; }
+.pm-play .pm-fw:nth-child(2) b, .pm-play .pm-fw:nth-child(2) i { animation-delay: 2.95s; }
+.pm-play .pm-fw:nth-child(3) b, .pm-play .pm-fw:nth-child(3) i { animation-delay: 3.4s; }
+.pm-play .pm-kite { animation: pm-kite 5.4s both; }
+
+@keyframes pm-userfade-fest { 0% { opacity: 1; } 4%, 92% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes pm-greet {
+  0%, 60% { opacity: 0; transform: translateY(5px) scale(.9); } 66% { opacity: 1; transform: translateY(0) scale(1.06); }
+  70%, 88% { opacity: 1; transform: translateY(0) scale(1); } 93%, 100% { opacity: 0; transform: translateY(-3px); }
+}
+@keyframes pm-fw-rocket {
+  0% { opacity: 0; transform: translateY(26px); } 5% { opacity: 1; }
+  28% { opacity: 1; transform: translateY(0); } 32%, 100% { opacity: 0; transform: translateY(0); }
+}
+@keyframes pm-fw-spark {
+  0%, 28% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(1); }
+  32% { opacity: 1; }
+  70% { opacity: 1; transform: rotate(var(--a)) translateY(var(--d, -15px)) scaleY(1); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d, -15px) - 4px)) scaleY(.3); }
+}
+@keyframes pm-kite {
+  0% { opacity: 0; transform: translate(10px, 8px) rotate(8deg); } 8% { opacity: 1; }
+  30% { transform: translate(0, 0) rotate(-6deg); } 50% { transform: translate(-6px, -3px) rotate(5deg); }
+  70% { transform: translate(-2px, 1px) rotate(-4deg); } 90% { opacity: 1; transform: translate(-8px, -2px) rotate(3deg); }
+  100% { opacity: 0; transform: translate(-10px, -4px) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-play .pm-greet, .pm-play .pm-fw b, .pm-play .pm-fw i, .pm-play .pm-kite, .pm-fest.pm-play .sidebar-user { animation: none; }
+}
+
+/* Festival intro (Pongal bullock cart): the script adds .pm-intro to .sidebar-header for 7.2s.
+   The cart drives in from the left, holds in the middle, drives off right; the logo and the
+   "Logged in as" lines fade out meanwhile, then the regular doodle plays. The lane is the
+   header's width, so translateX(±100%) is fully off-screen at any sidebar width. */
+.pm-intro-run { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; z-index: 5; visibility: hidden; }
+.pm-intro .pm-intro-run { visibility: visible; }
+.pm-intro-lane { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transform: translateX(-100%); }
+.pm-intro-img {
+  position: absolute; left: 0; right: 0; bottom: 2px; margin: 0 auto; display: block;
+  width: auto; max-width: none; height: calc(100% - 6px); max-height: 130px;
+  filter: drop-shadow(0 2px 2px rgba(33,37,41,.18));
+}
+.pm-intro .pm-intro-lane { animation: pm-intro-pass 7.2s cubic-bezier(.22,.62,.24,1) both; }
+.pm-intro > :not(.pm-intro-run) { animation: pm-intro-hide 7.2s both; }
+@keyframes pm-intro-pass {
+  0%   { transform: translateX(-100%); opacity: 0; } 10% { opacity: 1; }
+  24%  { transform: translateX(0) translateY(-1px); opacity: 1; }
+  53%  { transform: translateX(0) translateY(0); opacity: 1; }
+  91%  { transform: translateX(100%) translateY(-1px); opacity: 1; }
+  100% { transform: translateX(108%); opacity: 0; }
+}
+@keyframes pm-intro-hide { 0% { opacity: 1; } 9%, 72% { opacity: 0; } 86%, 100% { opacity: 1; } }
+
 .sidebar-user {
   color: rgba(6, 6, 6, 0.624);
   font-size: 12px;

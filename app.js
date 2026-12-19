@@ -609,6 +609,9 @@ app.use(async (req, res, next) => {
     next();
 });
 
+// Festival extras for the sidebar logo doodle (Christmas hat, New Year / Pongal / Sankranti fireworks) → res.locals.pmFest
+app.use(require('./utils/festival-doodle').festivalDoodleMiddleware);
+
 // Quick Access (most-used menus) for the sidebar and the phone home page.
 // Page loads only (not AJAX); never blocks the page if it fails.
 const QuickAccess = require('./services/quick-access-service');
