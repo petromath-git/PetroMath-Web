@@ -22,6 +22,24 @@ const GENERIC_BANK_WORDS = new Set([
 ]);
 const isGenericOnly = (text) => text.split(' ').filter(Boolean).every(w => GENERIC_BANK_WORDS.has(w));
 
+// Ledger suggestion helpers (shared by getSuggestedLedger and learnFromSuggestion;
+// views/bank-statement.pug extractPatternKey mirrors them for "similar rows").
+//
+// IOB BillDesk autopays carry the biller in a 14-char code: TNEB00000TND01, BSNL00000NAT5C,
+// VODA00000NAT96. The generic "drop 10+ char IDs" rule deleted it, so every autopay looked
+// like "BDESK AUTOPAY" and got the most-used autopay ledger (EB bills posted to TELEPHONE).
+// Keep the 4-letter biller; drop the per-payment "NET@123456" reference.
+const normalizeBankDesc = (desc) => desc
+    .replace(/\b([A-Z]{4})0{5}[A-Z0-9]{5}\b/g, '$1')
+    .replace(/\bNET@\d+/g, ' ');
+
+// Words that say how money moved, not who was paid. A match on these alone must not
+// pick a ledger.
+const GENERIC_BANK_WORDS = new Set([
+    'BDESK', 'AUTOPAY', 'BBPS', 'BILD', 'NET', 'IBC', 'NBC', 'IMPS', 'NEFT', 'RTGS', 'UPI', 'IFT', 'P2A', 'TPSL'
+]);
+const isGenericOnly = (text) => text.split(' ').filter(Boolean).every(w => GENERIC_BANK_WORDS.has(w));
+
 module.exports = {
     
 /**
