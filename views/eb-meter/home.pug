@@ -17,6 +17,8 @@ block content
         .chk-danger { color: #b02a37; }
         .chk-warning { color: #8a6d00; }
         .chk-ok { color: #198754; }
+        .st-from-pdf { background-color: #fff8db; }
+        .text-warning-dark { color: #8a6d00; }
         .recon-card .table td, .recon-card .table th { padding: .25rem .5rem; }
         @media screen and (max-width: 767px) {
             body.mobile-ready table.m-stack td.m-title .m-only { display: inline; }
@@ -240,6 +242,16 @@ block content
                                 button.close(type="button" data-dismiss="modal") &times;
                             .modal-body
                                 input(type="hidden" name="reimb_id")
+                                .form-group.mb-2
+                                    label.small.mb-1.font-weight-bold Signed statement (PDF or photo, up to 5 MB)
+                                    input.form-control-file.form-control-sm#stFile(type="file" name="attachments" accept="application/pdf,image/jpeg,image/png,image/webp")
+                                    .small.text-muted.mt-1#stFileHint Choose Adani's PDF and the figures below fill in from it. A photo is attached as it is.
+                                    .small.text-muted.mt-1.d-none#stCurrentDoc
+                                        | Attached:
+                                        a.ml-1#stCurrentDocLink(href="#" target="_blank")
+                                        |  · choosing a new file replaces it ·
+                                        a.ml-1.text-danger#stRemoveDoc(href="#") Remove
+                                    .small.mt-1.d-none#stReadMsg
                                 .small.text-muted.mb-2 As printed on Adani's "Electricity Bill for CNG Facility".
                                 .form-row
                                     .form-group.col-6.col-md-3
@@ -294,14 +306,6 @@ block content
                                     .form-group.col-12.col-md-6
                                         label.small.mb-1 Remarks
                                         input.form-control.form-control-sm(type="text" name="remarks" maxlength="255")
-                                .form-group.mb-0
-                                    label.small.mb-1 Signed statement (photo or PDF, up to 5 MB)
-                                    input.form-control-file.form-control-sm(type="file" name="attachments" accept="image/jpeg,image/png,image/webp,application/pdf")
-                                    .small.text-muted.mt-1.d-none#stCurrentDoc
-                                        | Attached:
-                                        a.ml-1#stCurrentDocLink(href="#" target="_blank")
-                                        |  · choosing a new file replaces it ·
-                                        a.ml-1.text-danger#stRemoveDoc(href="#") Remove
                                 .alert.alert-danger.small.py-1.mt-2.mb-0.d-none#stError
                             .modal-footer.py-2
                                 button.btn.btn-sm.btn-secondary(type="button" data-dismiss="modal") Cancel
@@ -575,6 +579,8 @@ block content
                         editing = row ? row.reimb_id : null;
                         form.reset();
                         showErr(errEl, '');
+                        readMsg.classList.add('d-none');
+                        form.querySelectorAll('.st-from-pdf').forEach(function (el) { el.classList.remove('st-from-pdf'); });
                         document.getElementById('statementTitle').textContent = row ? 'Edit Statement ' + row.bill_no : 'Add Statement';
                         docBox.classList.add('d-none');
                         if (row) {
@@ -597,6 +603,41 @@ block content
                         updateCalc();
                         modal.modal('show');
                     }
+                    // Adani's PDF: read its figures into the form (nothing is saved until Save)
+                    var readMsg = document.getElementById('stReadMsg');
+                    var PDF_FIELDS = ['bill_no', 'bill_date', 'period_from', 'period_to', 'prev_reading', 'present_reading', 'billed_units',
+                        'contracted_load_kw', 'energy_charges', 'fixed_charges', 'penalty', 'tax_amount', 'total_amount'];
+                    function setReadMsg(cls, lines) {
+                        readMsg.innerHTML = '';
+                        lines.forEach(function (t) { var d = document.createElement('div'); d.textContent = t; readMsg.appendChild(d); });
+                        readMsg.className = 'small mt-1 ' + cls;
+                    }
+                    document.getElementById('stFile').addEventListener('change', function () {
+                        var file = this.files && this.files[0];
+                        readMsg.classList.add('d-none');
+                        if (!file || (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf')) return;
+                        if (editing && !confirm('Replace the figures in the form with those read from this PDF?')) return;
+                        var fd = new FormData();
+                        fd.append('attachments', file);
+                        setReadMsg('text-muted', ['Reading the statement…']);
+                        send('POST', '/eb-meter/api/statements/read-pdf', fd, true).then(function (res) {
+                            if (!res.success) return setReadMsg('text-danger', [res.error || 'Could not read the PDF. Enter the figures by hand.']);
+                            var filled = 0;
+                            PDF_FIELDS.forEach(function (k) {
+                                if (res.fields[k] == null) return;
+                                form[k].value = res.fields[k];
+                                form[k].classList.add('st-from-pdf');
+                                filled++;
+                            });
+                            updateCalc();
+                            var lines = [filled + ' figures filled from the PDF (shaded). Check them against the statement before saving.'];
+                            setReadMsg(res.warnings && res.warnings.length ? 'text-warning-dark' : 'text-success', lines.concat(res.warnings || []));
+                        }).catch(function () { setReadMsg('text-danger', ['Could not reach the server. Enter the figures by hand.']); });
+                    });
+                    form.querySelectorAll('input').forEach(function (el) {
+                        el.addEventListener('input', function () { el.classList.remove('st-from-pdf'); });
+                    });
+
                     document.getElementById('addStatementBtn').addEventListener('click', function () { open(null); });
                     document.querySelectorAll('.st-edit').forEach(function (b) {
                         b.addEventListener('click', function () { open(JSON.parse(b.dataset.row)); });
