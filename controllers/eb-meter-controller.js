@@ -8,6 +8,7 @@ const dateFormat = require('dateformat');
 const gstUtils = require('../utils/gst-utils');
 const EbMeterDao = require('../dao/eb-meter-dao');
 const EbMeterService = require('../services/eb-meter-service');
+const EbStatementReader = require('../services/eb-statement-reader');
 const DocumentStoreDao = require('../dao/document-store-dao');
 const attachmentUpload = require('../utils/attachment-upload');
 
@@ -247,6 +248,25 @@ module.exports = {
         } catch (err) {
             console.error('EB statement save error:', err);
             res.status(500).json({ success: false, error: 'Could not save the statement.' });
+        }
+    },
+
+    // Reads Adani's statement PDF and returns its figures for the form; saves nothing.
+    readStatementPdf: async (req, res) => {
+        try {
+            const upload = attachmentUpload.checkFiles(req, 0, ATTACHMENT_MAX_FILES, ATTACHMENT_COUNT_ERROR);
+            if (upload.error) return res.status(400).json({ success: false, error: upload.error });
+            const f = upload.files[0];
+            if (!f) return res.status(400).json({ success: false, error: 'Choose the statement PDF.' });
+            if (f.mime_type !== 'application/pdf') {
+                return res.json({ success: false, error: 'Only a PDF can be read. A photo is attached as it is: enter the figures by hand.' });
+            }
+            const result = await EbStatementReader.readStatementPdf(f.buffer);
+            if (result.error) return res.json({ success: false, error: result.error });
+            res.json({ success: true, fields: result.fields, warnings: result.warnings });
+        } catch (err) {
+            console.error('EB statement PDF read error:', err);
+            res.status(500).json({ success: false, error: 'Could not read the PDF. Enter the figures by hand.' });
         }
     },
 
