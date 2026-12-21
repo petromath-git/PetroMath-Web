@@ -18,6 +18,7 @@ router.post('/api/readings', canUse, ctrl.saveReading);
 router.put('/api/readings/:id(\d+)', canUse, ctrl.saveReading);
 router.delete('/api/readings/:id(\d+)', canUse, ctrl.deleteReading);
 
+router.post('/api/statements/read-pdf', canUse, attachment, ctrl.readStatementPdf);
 router.post('/api/statements', canUse, attachment, ctrl.saveStatement);
 router.put('/api/statements/:id(\d+)', canUse, attachment, ctrl.saveStatement);
 router.delete('/api/statements/:id(\d+)', canUse, ctrl.deleteStatement);
