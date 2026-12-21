@@ -30,8 +30,9 @@ router.get('/:doc_id', isLoginEnsured, async (req, res) => {
         }
         // Support ticket / dealer lead attachments and IOCL charge invoices are served by
         // their own routes (/dev-tracker/:id/attachments, /dealer-leads/admin/:id/attachments,
-        // /oil-invoices/:id/pdf), which check the user can see that ticket / lead / invoice.
-        if (doc.entity_type === 'SUPPORT_TICKET' || doc.entity_type === 'DEALER_LEAD' || doc.entity_type === 'OIL_CO_INVOICE') {
+        // /oil-invoices/:id/pdf, /eb-meter/statements/:id/attachments), which check the user can see
+        // that ticket / lead / invoice / statement.
+        if (doc.entity_type === 'SUPPORT_TICKET' || doc.entity_type === 'DEALER_LEAD' || doc.entity_type === 'OIL_CO_INVOICE' || doc.entity_type === 'EB_REIMBURSEMENT') {
             return res.status(404).send('Document not found');
         }
 

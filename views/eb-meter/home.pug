@@ -1,0 +1,701 @@
+extends ../layout
+include ../mixins/card-toggle-mobile
+
+//- EB Meter Readings (tkt #544, MME): daily main EB meter + CNG submeter readings, the gas
+//- distributor's reimbursement statements, and the reconciliation of the two.
+
+block content
+    style.
+        .eb-tabs .nav-link { font-weight: 600; }
+        .stat-tile { border: 1px solid #dee2e6; border-radius: 0.5rem; padding: 8px 12px; background: #fff; height: 100%; }
+        .stat-tile .lbl { font-size: 11px; color: #6c757d; text-transform: uppercase; }
+        .stat-tile .val { font-size: 16px; font-weight: 700; }
+        .num { text-align: right; white-space: nowrap; }
+        .eb-units { color: #6c757d; font-size: 12px; }
+        .eb-entry .form-group { margin-bottom: .5rem; }
+        .eb-live { font-size: 13px; }
+        .chk-danger { color: #b02a37; }
+        .chk-warning { color: #8a6d00; }
+        .chk-ok { color: #198754; }
+        .st-from-pdf { background-color: #fff8db; }
+        .text-warning-dark { color: #8a6d00; }
+        .recon-card .table td, .recon-card .table th { padding: .25rem .5rem; }
+        @media screen and (max-width: 767px) {
+            body.mobile-ready table.m-stack td.m-title .m-only { display: inline; }
+        }
+        @media (max-width: 575px) {
+            .stat-tile .val { font-size: 13px; }
+            .eb-hide-sm { display: none; }
+        }
+
+    .container-fluid.py-3
+        .mb-2
+            h4.mb-0.text-primary EB Meter Readings
+            small.text-muted
+                | #{user.location_code} · main EB meter and the CNG submeter (Adani), and Adani's reimbursement statements for the CNG electricity
+
+        ul.nav.nav-tabs.eb-tabs.mb-3
+            each t in tabs
+                li.nav-item
+                    a.nav-link(class=(tab === t[0] ? 'active' : '') href=`/eb-meter?tab=${t[0]}`)= t[1]
+
+        //- ───────────────────────── Daily readings: entry ─────────────────────────
+        if tab === 'readings'
+            .card.mb-3.eb-entry#readingCard
+                .card-header.py-2.font-weight-bold
+                    span#readingFormTitle Enter today's reading
+                    if last
+                        small.text-muted.font-weight-normal.ml-2
+                            | Last: #{fmtDate(last.reading_date)}#{last.reading_time ? ' ' + last.reading_time : ''} · Main #{fmtNum(last.main_reading)} · CNG #{fmtNum(last.sub_reading)}
+                .card-body.py-2
+                    form#readingForm(autocomplete="off")
+                        input(type="hidden" name="reading_id" value="")
+                        .form-row
+                            .form-group.col-6.col-md-2
+                                label.small.mb-1(for="rdDate") Date
+                                input.form-control.form-control-sm#rdDate(type="date" name="reading_date" value=today max=today required)
+                            .form-group.col-6.col-md-2
+                                label.small.mb-1(for="rdTime") Time
+                                input.form-control.form-control-sm#rdTime(type="time" name="reading_time")
+                            .form-group.col-6.col-md-2
+                                label.small.mb-1(for="rdMain") Main EB reading (kWh)
+                                input.form-control.form-control-sm#rdMain(type="number" step="0.01" min="0" inputmode="decimal" name="main_reading" required)
+                            .form-group.col-6.col-md-2
+                                label.small.mb-1(for="rdSub") CNG submeter (kWh)
+                                input.form-control.form-control-sm#rdSub(type="number" step="0.01" min="0" inputmode="decimal" name="sub_reading" required)
+                            .form-group.col-12.col-md-4
+                                label.small.mb-1(for="rdRemarks") Remarks
+                                input.form-control.form-control-sm#rdRemarks(type="text" name="remarks" maxlength="255" placeholder="Optional")
+                        .d-flex.flex-wrap.align-items-center
+                            button.btn.btn-sm.btn-primary.mr-2.mb-1#rdSave(type="submit")
+                                i.bi.bi-check2.mr-1
+                                | Save
+                            button.btn.btn-sm.btn-outline-secondary.mr-3.mb-1.d-none#rdCancel(type="button") Cancel edit
+                            span.eb-live.text-muted.mb-1#rdLive
+                        .alert.alert-danger.small.py-1.mt-2.mb-0.d-none#rdError
+
+        //- ───────────────────────── Period filter ─────────────────────────
+        form.d-flex.flex-wrap.align-items-end.mb-2#periodForm(method="get" action="/eb-meter")
+            input(type="hidden" name="tab" value=tab)
+            .mr-2.mb-2
+                label.small.mb-1 Period
+                select.form-control.form-control-sm#periodPreset
+                    option(value="custom") Custom dates
+                    option(value="this_month") This Month
+                    option(value="last_2_months") Last 2 Months
+                    option(value="last_month") Last Month
+                    option(value="this_fy") This FY
+                    option(value="last_fy") Last FY
+            .mr-2.mb-2
+                label.small.mb-1 From
+                input.form-control.form-control-sm#periodFrom(type="date" name="from" value=fromDate)
+            .mr-2.mb-2
+                label.small.mb-1 To
+                input.form-control.form-control-sm#periodTo(type="date" name="to" value=toDate)
+            .mr-2.mb-2
+                button.btn.btn-sm.btn-secondary(type="submit") Show
+            if tab !== 'statements'
+                .mr-2.mb-2
+                    button.btn.btn-sm.btn-outline-success#csvBtn(type="button" title="Download the rows shown as a CSV file (opens in Excel)")
+                        i.bi.bi-download.mr-1
+                        | Download
+            if tab === 'statements'
+                .mb-2
+                    button.btn.btn-sm.btn-primary#addStatementBtn(type="button")
+                        i.bi.bi-plus-lg.mr-1
+                        | Add Statement
+
+        //- ───────────────────────── Daily readings: list ─────────────────────────
+        if tab === 'readings'
+            - const t = daily.totals
+            .row.no-gutters.mb-2
+                .col-6.col-md-2.p-1
+                    .stat-tile
+                        .lbl Main meter
+                        .val #{fmtNum(t.main_units)} kWh
+                        .small.text-muted #{t.readings} reading(s)
+                .col-6.col-md-2.p-1
+                    .stat-tile
+                        .lbl CNG (Adani)
+                        .val #{fmtNum(t.sub_units)} kWh
+                        .small.text-muted #{t.cng_share != null ? t.cng_share + '% of main' : ''}
+                .col-6.col-md-2.p-1
+                    .stat-tile
+                        .lbl Bunk's own
+                        .val #{fmtNum(t.own_units)} kWh
+                        .small.text-muted main − CNG
+                .col-6.col-md-2.p-1
+                    .stat-tile
+                        .lbl Check
+                        .val(class=(t.flagged ? 'text-danger' : 'text-success'))= t.flagged ? t.flagged : 'OK'
+                        .small.text-muted #{t.flagged ? 'reading(s) to check' : 'no odd readings'}
+
+            if !daily.rows.length
+                .text-muted.small No readings between #{fmtDate(fromDate)} and #{fmtDate(toDate)}.
+            else
+                table.table.table-sm.table-hover.m-stack.m-collapse#reportTable
+                    thead.thead-light
+                        tr
+                            th Date
+                            th.eb-hide-sm Time
+                            th.num Main reading
+                            th.num Main units
+                            th.num CNG reading
+                            th.num CNG units
+                            th.num Own units
+                            th.eb-hide-sm Remarks
+                            th.text-right.no-csv
+                    tbody
+                        each r in daily.rows
+                            tr(class=(r.flags.length ? 'table-danger' : '') title=r.flags.join(' '))
+                                td.m-title.text-nowrap
+                                    = fmtDate(r.reading_date)
+                                    if r.days > 1
+                                        span.eb-units.ml-1(title="Units are since the last reading") (#{r.days} days)
+                                    span.m-only  · CNG #{r.sub_units != null ? fmtNum(r.sub_units) : '—'}
+                                td.eb-hide-sm(data-label="Time")= r.reading_time || ''
+                                td.num(data-label="Main reading")= fmtNum(r.main_reading)
+                                td.num(data-label="Main units")= r.main_units != null ? fmtNum(r.main_units) : ''
+                                td.num(data-label="CNG reading")= fmtNum(r.sub_reading)
+                                td.num.m-summary(data-label="CNG units")= r.sub_units != null ? fmtNum(r.sub_units) : ''
+                                td.num(data-label="Own units")= r.own_units != null ? fmtNum(r.own_units) : ''
+                                td.eb-hide-sm.small(data-label="Remarks")
+                                    = r.remarks || ''
+                                    if r.flags.length
+                                        .text-danger= r.flags.join(' ')
+                                td.text-right.text-nowrap.no-csv
+                                    button.btn.btn-sm.btn-link.p-0.mr-2.rd-edit(type="button" title="Edit"
+                                        data-row=JSON.stringify({ reading_id: r.reading_id, reading_date: r.reading_date, reading_time: r.reading_time, main_reading: r.main_reading, sub_reading: r.sub_reading, remarks: r.remarks }))
+                                        i.bi.bi-pencil
+                                    button.btn.btn-sm.btn-link.p-0.text-danger.rd-delete(type="button" title="Delete" data-id=r.reading_id data-date=fmtDate(r.reading_date))
+                                        i.bi.bi-trash
+                    tfoot
+                        tr.font-weight-bold.m-static
+                            td Total
+                            td.eb-hide-sm
+                            td
+                            td.num= fmtNum(t.main_units)
+                            td
+                            td.num= fmtNum(t.sub_units)
+                            td.num= fmtNum(t.own_units)
+                            td.eb-hide-sm
+                            td.no-csv
+                p.small.text-muted
+                    | Units are the difference from the reading before (so a day after a gap covers all the days since). Own units = main − CNG: what the bunk itself used. A row in red has a reading lower than the one before, or more CNG units than main units.
+
+        //- ───────────────────────── Statements ─────────────────────────
+        if tab === 'statements'
+            p.small.text-muted.mb-2
+                | Adani's "Electricity Bill for CNG Facility" statements whose billing period falls between #{fmtDate(fromDate)} and #{fmtDate(toDate)}. Enter each one as it comes, with the signed copy, and the amount when Adani pays it.
+            if !statements.length
+                .text-muted.small No statements in this period.
+            else
+                table.table.table-sm.table-hover.m-stack.m-collapse
+                    thead.thead-light
+                        tr
+                            th Bill No
+                            th Billing period
+                            th.num.eb-hide-sm Prev → Present
+                            th.num Units
+                            th.num.eb-hide-sm Energy
+                            th.num.eb-hide-sm Fixed
+                            th.num.eb-hide-sm Tax
+                            th.num Total ₹
+                            th Received
+                            th.text-right
+                    tbody
+                        each s in statements
+                            tr
+                                td.m-title.text-nowrap
+                                    = s.bill_no
+                                    .small.text-muted= fmtDate(s.bill_date)
+                                td(data-label="Period")
+                                    | #{fmtDate(s.period_from)} – #{fmtDate(s.period_to)}
+                                td.num.eb-hide-sm(data-label="Readings") #{fmtNum(s.prev_reading, 0)} → #{fmtNum(s.present_reading, 0)}
+                                td.num(data-label="Units")= fmtNum(s.billed_units, 0)
+                                td.num.eb-hide-sm(data-label="Energy")= fmtAmt(s.energy_charges)
+                                td.num.eb-hide-sm(data-label="Fixed")= fmtAmt(s.fixed_charges)
+                                td.num.eb-hide-sm(data-label="Tax")= fmtAmt(s.tax_amount)
+                                td.num.m-summary(data-label="Total ₹")= fmtAmt(s.total_amount)
+                                td(data-label="Received")
+                                    if s.received_amount != null
+                                        | ₹#{fmtAmt(s.received_amount)}
+                                        .small.text-muted= fmtDate(s.received_date)
+                                    else
+                                        span.badge.badge-warning Pending
+                                td.text-right.text-nowrap
+                                    if s.doc
+                                        a.btn.btn-sm.btn-link.p-0.mr-2(href=`/eb-meter/statements/${s.reimb_id}/attachments/${s.doc.doc_id}` target="_blank" title="Signed statement: " + s.doc.file_name)
+                                            i.bi.bi-paperclip
+                                    button.btn.btn-sm.btn-link.p-0.mr-2.st-edit(type="button" title="Edit" data-row=JSON.stringify(Object.assign({}, s, { doc: s.doc ? { doc_id: s.doc.doc_id, file_name: s.doc.file_name } : null })))
+                                        i.bi.bi-pencil
+                                    button.btn.btn-sm.btn-link.p-0.text-danger.st-delete(type="button" title="Delete" data-id=s.reimb_id data-bill=s.bill_no)
+                                        i.bi.bi-trash
+
+            //- Statement entry (modal)
+            .modal.fade#statementModal(tabindex="-1" role="dialog")
+                .modal-dialog.modal-lg(role="document")
+                    .modal-content
+                        form#statementForm(autocomplete="off")
+                            .modal-header.py-2
+                                h5.modal-title#statementTitle Add Statement
+                                button.close(type="button" data-dismiss="modal") &times;
+                            .modal-body
+                                input(type="hidden" name="reimb_id")
+                                .form-group.mb-2
+                                    label.small.mb-1.font-weight-bold Signed statement (PDF or photo, up to 5 MB)
+                                    input.form-control-file.form-control-sm#stFile(type="file" name="attachments" accept="application/pdf,image/jpeg,image/png,image/webp")
+                                    .small.text-muted.mt-1#stFileHint Choose Adani's PDF and the figures below fill in from it. A photo is attached as it is.
+                                    .small.text-muted.mt-1.d-none#stCurrentDoc
+                                        | Attached:
+                                        a.ml-1#stCurrentDocLink(href="#" target="_blank")
+                                        |  · choosing a new file replaces it ·
+                                        a.ml-1.text-danger#stRemoveDoc(href="#") Remove
+                                    .small.mt-1.d-none#stReadMsg
+                                .small.text-muted.mb-2 As printed on Adani's "Electricity Bill for CNG Facility".
+                                .form-row
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Bill No
+                                        input.form-control.form-control-sm(type="text" name="bill_no" maxlength="50" required placeholder="Muthumani/08")
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Bill date
+                                        input.form-control.form-control-sm(type="date" name="bill_date" required)
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Period from
+                                        input.form-control.form-control-sm(type="date" name="period_from" required)
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Period to
+                                        input.form-control.form-control-sm(type="date" name="period_to" required)
+                                .form-row
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Previous reading (kWh)
+                                        input.form-control.form-control-sm.st-calc(type="number" step="0.01" min="0" inputmode="decimal" name="prev_reading" required)
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Present reading (kWh)
+                                        input.form-control.form-control-sm.st-calc(type="number" step="0.01" min="0" inputmode="decimal" name="present_reading" required)
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Billable units (kWh)
+                                        input.form-control.form-control-sm(type="number" step="0.01" min="0" inputmode="decimal" name="billed_units" placeholder="present − previous")
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Contracted load (kW)
+                                        input.form-control.form-control-sm(type="number" step="0.01" min="0" inputmode="decimal" name="contracted_load_kw")
+                                .form-row
+                                    .form-group.col-6.col-md-2
+                                        label.small.mb-1 Energy charges
+                                        input.form-control.form-control-sm.st-calc(type="number" step="0.01" min="0" inputmode="decimal" name="energy_charges")
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Fixed (contr. load)
+                                        input.form-control.form-control-sm.st-calc(type="number" step="0.01" min="0" inputmode="decimal" name="fixed_charges")
+                                    .form-group.col-6.col-md-2
+                                        label.small.mb-1 Excess demand
+                                        input.form-control.form-control-sm.st-calc(type="number" step="0.01" min="0" inputmode="decimal" name="penalty")
+                                    .form-group.col-6.col-md-2
+                                        label.small.mb-1 Tax
+                                        input.form-control.form-control-sm.st-calc(type="number" step="0.01" min="0" inputmode="decimal" name="tax_amount")
+                                    .form-group.col-12.col-md-3
+                                        label.small.mb-1 Total bill amount
+                                        input.form-control.form-control-sm(type="number" step="0.01" min="0" inputmode="decimal" name="total_amount" placeholder="charges + tax")
+                                .small.mb-2#stCalc
+                                .form-row
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Received on
+                                        input.form-control.form-control-sm(type="date" name="received_date")
+                                    .form-group.col-6.col-md-3
+                                        label.small.mb-1 Amount received
+                                        input.form-control.form-control-sm(type="number" step="0.01" min="0" inputmode="decimal" name="received_amount")
+                                    .form-group.col-12.col-md-6
+                                        label.small.mb-1 Remarks
+                                        input.form-control.form-control-sm(type="text" name="remarks" maxlength="255")
+                                .alert.alert-danger.small.py-1.mt-2.mb-0.d-none#stError
+                            .modal-footer.py-2
+                                button.btn.btn-sm.btn-secondary(type="button" data-dismiss="modal") Cancel
+                                button.btn.btn-sm.btn-primary#stSave(type="submit") Save
+
+        //- ───────────────────────── Reconciliation ─────────────────────────
+        if tab === 'recon'
+            p.small.text-muted.mb-2
+                | Each Adani statement whose billing period falls between #{fmtDate(fromDate)} and #{fmtDate(toDate)}, checked against our CNG submeter: our reading on the first day of the period and the day after the last (or the nearest within #{matchDays} days). Also checks the statement's own arithmetic, that its previous reading carries on from the last statement, and what has been received.
+            if !recon.statements.length
+                .text-muted.small
+                    | No statements in this period. Enter them in the
+                    a.ml-1(href="/eb-meter?tab=statements") CNG Statements
+                    |  tab.
+            else
+                - const rt = recon.totals
+                .row.no-gutters.mb-2
+                    .col-6.col-md-2.p-1
+                        .stat-tile
+                            .lbl Units billed
+                            .val #{fmtNum(rt.billed_units, 0)} kWh
+                            .small.text-muted #{recon.statements.length} statement(s)
+                    .col-6.col-md-2.p-1
+                        .stat-tile
+                            .lbl Our submeter
+                            .val #{fmtNum(rt.our_units, 0)} kWh
+                            .small.text-muted same periods
+                    .col-6.col-md-2.p-1
+                        .stat-tile
+                            .lbl Billed ₹
+                            .val ₹#{fmtAmt(rt.total_amount)}
+                    .col-6.col-md-2.p-1
+                        .stat-tile
+                            .lbl Received ₹
+                            .val ₹#{fmtAmt(rt.received)}
+                    .col-6.col-md-2.p-1
+                        .stat-tile
+                            .lbl Balance ₹
+                            .val(class=(rt.balance > 1 ? 'text-danger' : 'text-success')) ₹#{fmtAmt(rt.balance)}
+                    .col-6.col-md-2.p-1
+                        .stat-tile
+                            .lbl To look at
+                            .val(class=(rt.flagged ? 'text-danger' : 'text-success'))= rt.flagged || 'None'
+                            .small.text-muted statement(s)
+
+                table.table.table-sm.table-hover.m-stack.m-collapse#reportTable
+                    thead.thead-light
+                        tr
+                            th Bill No
+                            th Period
+                            th.num Units billed
+                            th.num Our units
+                            th.num Difference
+                            th.num.eb-hide-sm ₹/kWh
+                            th.num.eb-hide-sm CNG % of main
+                            th.num Total ₹
+                            th.num Received ₹
+                            th.num Balance ₹
+                            th Checks
+                    tbody
+                        each s in recon.statements
+                            tr(class=(s.status === 'danger' ? 'table-danger' : s.status === 'warning' ? 'table-warning' : ''))
+                                td.m-title.text-nowrap
+                                    = s.bill_no
+                                    span.m-only  · #{fmtNum(s.billed_units, 0)} kWh
+                                td(data-label="Period")
+                                    | #{fmtDate(s.period_from)} – #{fmtDate(s.period_to)}
+                                td.num(data-label="Units billed")= fmtNum(s.billed_units, 1)
+                                td.num(data-label="Our units")
+                                    if s.our.units != null
+                                        = fmtNum(s.our.units, 1)
+                                        .eb-units(title="Our readings used") #{fmtDate(s.our.start.reading_date)} → #{fmtDate(s.our.end.reading_date)}
+                                    else
+                                        span.text-muted —
+                                td.num(data-label="Difference" class=(s.our.diff != null && s.our.diff < 0 ? 'text-danger font-weight-bold' : ''))= s.our.diff != null ? fmtNum(s.our.diff, 1) : ''
+                                td.num.eb-hide-sm(data-label="₹/kWh")= s.rate != null ? fmtAmt(s.rate) : ''
+                                td.num.eb-hide-sm(data-label="CNG % of main")= s.our.share != null ? s.our.share + '%' : ''
+                                td.num(data-label="Total ₹")= fmtAmt(s.total_amount)
+                                td.num(data-label="Received ₹")
+                                    if s.received_amount != null
+                                        = fmtAmt(s.received_amount)
+                                    else
+                                        span.badge.badge-warning Pending
+                                td.num.m-summary(data-label="Balance ₹")= fmtAmt(s.balance)
+                                td.small(data-label="Checks")
+                                    each c in s.checks
+                                        div(class='chk-' + c.level)
+                                            i.bi.mr-1(class=(c.level === 'ok' ? 'bi-check-circle' : c.level === 'danger' ? 'bi-x-circle' : 'bi-exclamation-triangle'))
+                                            = c.text
+                    tfoot
+                        tr.font-weight-bold.m-static
+                            td(colspan="2") Total
+                            td.num= fmtNum(rt.billed_units, 1)
+                            td.num= fmtNum(rt.our_units, 1)
+                            td.num= fmtNum(rt.billed_units - rt.our_units, 1)
+                            td.eb-hide-sm
+                            td.eb-hide-sm
+                            td.num= fmtAmt(rt.total_amount)
+                            td.num= fmtAmt(rt.received)
+                            td.num= fmtAmt(rt.balance)
+                            td
+                p.small.text-muted
+                    | Difference = units billed − our submeter units. Negative means Adani billed fewer units than our meter recorded (money not claimed). Small differences (up to 1%, at least 5 units) are normal: the readings are taken at different times of the day. ₹/kWh = energy charges ÷ units billed — compare it with the rate on the TNPDCL bill for the same period. CNG % of main = our submeter units ÷ main meter units over the same days.
+
+        +cardToggleMobile('table.m-collapse > tbody > tr:not(.m-static)')
+
+        script.
+            (function () {
+                function iso(d) {
+                    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                }
+                function n(v) { var x = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(x) ? null : x; }
+                function fmt1(x) { return Number(x).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+                function fmt2(x) { return Number(x).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+                function send(method, url, body, isForm) {
+                    var opts = { method: method, credentials: 'same-origin', headers: { 'Accept': 'application/json' } };
+                    if (isForm) opts.body = body;
+                    else if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+                    return fetch(url, opts).then(function (r) {
+                        return r.json().catch(function () { return { success: false, error: 'Server error (' + r.status + ')' }; });
+                    });
+                }
+                function showErr(el, msg) { el.textContent = msg; el.classList.toggle('d-none', !msg); }
+
+                // ── Period presets ──
+                (function () {
+                    var sel = document.getElementById('periodPreset');
+                    var fromEl = document.getElementById('periodFrom'), toEl = document.getElementById('periodTo');
+                    if (!sel) return;
+                    function ranges() {
+                        var t = new Date(), y = t.getFullYear(), m = t.getMonth();
+                        var fy = m >= 3 ? y : y - 1;   // FY starts 1-Apr
+                        return {
+                            this_month: [iso(new Date(y, m, 1)), iso(t)],
+                            last_2_months: [iso(new Date(y, m - 1, 1)), iso(t)],
+                            last_month: [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))],
+                            this_fy: [fy + '-04-01', (fy + 1) + '-03-31'],
+                            last_fy: [(fy - 1) + '-04-01', fy + '-03-31']
+                        };
+                    }
+                    var r = ranges();
+                    sel.value = Object.keys(r).filter(function (k) { return r[k][0] === fromEl.value && r[k][1] === toEl.value; })[0] || 'custom';
+                    sel.addEventListener('change', function () {
+                        var p = ranges()[sel.value];
+                        if (!p) return;
+                        fromEl.value = p[0]; toEl.value = p[1];
+                        document.getElementById('periodForm').submit();
+                    });
+                    [fromEl, toEl].forEach(function (el) { el.addEventListener('change', function () { sel.value = 'custom'; }); });
+                })();
+
+                // ── Daily reading entry ──
+                (function () {
+                    var form = document.getElementById('readingForm');
+                    if (!form) return;
+                    var last = !{JSON.stringify(last ? { reading_date: last.reading_date, main_reading: Number(last.main_reading), sub_reading: Number(last.sub_reading) } : null)};
+                    var errEl = document.getElementById('rdError'), live = document.getElementById('rdLive');
+                    var title = document.getElementById('readingFormTitle'), cancel = document.getElementById('rdCancel');
+                    var editing = null;
+                    var timeEl = document.getElementById('rdTime');
+                    function nowTime() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+                    timeEl.value = nowTime();
+
+                    // units since the last reading, while typing (new readings only)
+                    function updateLive() {
+                        if (editing || !last) { live.textContent = ''; return; }
+                        var m = n(form.main_reading.value), s = n(form.sub_reading.value);
+                        if (m == null && s == null) { live.textContent = ''; return; }
+                        var parts = [];
+                        var mu = m != null ? m - last.main_reading : null, su = s != null ? s - last.sub_reading : null;
+                        if (mu != null) parts.push('Main ' + fmt1(mu));
+                        if (su != null) parts.push('CNG ' + fmt1(su));
+                        if (mu != null && su != null) parts.push('Own ' + fmt1(mu - su));
+                        live.textContent = 'Units since ' + last.reading_date.split('-').reverse().join('-') + ': ' + parts.join(' · ');
+                        live.className = 'eb-live mb-1 ' + ((mu != null && mu < 0) || (su != null && su < 0) || (mu != null && su != null && su > mu) ? 'text-danger' : 'text-muted');
+                    }
+                    form.main_reading.addEventListener('input', updateLive);
+                    form.sub_reading.addEventListener('input', updateLive);
+
+                    function reset() {
+                        editing = null;
+                        form.reset();
+                        form.reading_date.value = '#{today}';
+                        timeEl.value = nowTime();
+                        title.textContent = "Enter today's reading";
+                        cancel.classList.add('d-none');
+                        showErr(errEl, '');
+                        updateLive();
+                    }
+                    cancel.addEventListener('click', reset);
+
+                    function save(confirmed) {
+                        var body = {
+                            reading_date: form.reading_date.value, reading_time: form.reading_time.value,
+                            main_reading: form.main_reading.value, sub_reading: form.sub_reading.value,
+                            remarks: form.remarks.value, confirm: confirmed ? 1 : 0
+                        };
+                        var btn = document.getElementById('rdSave');
+                        btn.disabled = true;
+                        send(editing ? 'PUT' : 'POST', '/eb-meter/api/readings' + (editing ? '/' + editing : ''), body).then(function (res) {
+                            btn.disabled = false;
+                            if (res.needsConfirm) {
+                                if (confirm(res.warnings.join('\n') + '\n\nSave anyway (for example, a meter was changed)?')) save(true);
+                                return;
+                            }
+                            if (!res.success) return showErr(errEl, res.error || 'Could not save.');
+                            location.reload();
+                        }).catch(function () { btn.disabled = false; showErr(errEl, 'Could not reach the server.'); });
+                    }
+                    form.addEventListener('submit', function (e) { e.preventDefault(); showErr(errEl, ''); save(false); });
+
+                    document.querySelectorAll('.rd-edit').forEach(function (b) {
+                        b.addEventListener('click', function () {
+                            var r = JSON.parse(b.dataset.row);
+                            editing = r.reading_id;
+                            form.reading_date.value = r.reading_date;
+                            form.reading_time.value = r.reading_time || '';
+                            form.main_reading.value = r.main_reading;
+                            form.sub_reading.value = r.sub_reading;
+                            form.remarks.value = r.remarks || '';
+                            title.textContent = 'Edit reading of ' + r.reading_date.split('-').reverse().join('-');
+                            cancel.classList.remove('d-none');
+                            showErr(errEl, '');
+                            updateLive();
+                            document.getElementById('readingCard').scrollIntoView({ behavior: 'smooth' });
+                            form.main_reading.focus();
+                        });
+                    });
+                    document.querySelectorAll('.rd-delete').forEach(function (b) {
+                        b.addEventListener('click', function () {
+                            if (!confirm('Delete the reading of ' + b.dataset.date + '?')) return;
+                            send('DELETE', '/eb-meter/api/readings/' + b.dataset.id).then(function (res) {
+                                if (!res.success) return alert(res.error || 'Could not delete.');
+                                location.reload();
+                            });
+                        });
+                    });
+                })();
+
+                // ── Statements ──
+                (function () {
+                    var form = document.getElementById('statementForm');
+                    if (!form) return;
+                    var modal = $('#statementModal');
+                    var errEl = document.getElementById('stError'), calc = document.getElementById('stCalc');
+                    var docBox = document.getElementById('stCurrentDoc'), docLink = document.getElementById('stCurrentDocLink');
+                    var lastStatement = !{JSON.stringify(lastStatement ? { period_to: lastStatement.period_to, present_reading: Number(lastStatement.present_reading), contracted_load_kw: lastStatement.contracted_load_kw } : null)};
+                    var editing = null;
+
+                    function addDays(isoStr, days) {
+                        var d = new Date(isoStr + 'T00:00:00'); d.setDate(d.getDate() + days); return iso(d);
+                    }
+                    // what the statement adds up to, to compare with what is printed on it
+                    function updateCalc() {
+                        var prev = n(form.prev_reading.value), pres = n(form.present_reading.value);
+                        var e = n(form.energy_charges.value) || 0, f = n(form.fixed_charges.value) || 0, p = n(form.penalty.value) || 0, t = n(form.tax_amount.value) || 0;
+                        var parts = [];
+                        if (prev != null && pres != null) parts.push('Present − previous = ' + fmt2(pres - prev) + ' units');
+                        if (e || f || p || t) {
+                            parts.push('Charges + tax = ₹' + fmt2(e + f + p + t));
+                            if (e + f + p > 0 && t) parts.push('tax ' + (t / (e + f + p) * 100).toFixed(2) + '%');
+                            var u = n(form.billed_units.value) != null ? n(form.billed_units.value) : (prev != null && pres != null ? pres - prev : null);
+                            if (e && u) parts.push('₹' + fmt2(e / u) + '/kWh');
+                        }
+                        calc.textContent = parts.join(' · ');
+                        calc.className = 'small mb-2 text-muted';
+                    }
+                    form.querySelectorAll('.st-calc, [name=billed_units]').forEach(function (el) { el.addEventListener('input', updateCalc); });
+
+                    function open(row) {
+                        editing = row ? row.reimb_id : null;
+                        form.reset();
+                        showErr(errEl, '');
+                        readMsg.classList.add('d-none');
+                        form.querySelectorAll('.st-from-pdf').forEach(function (el) { el.classList.remove('st-from-pdf'); });
+                        document.getElementById('statementTitle').textContent = row ? 'Edit Statement ' + row.bill_no : 'Add Statement';
+                        docBox.classList.add('d-none');
+                        if (row) {
+                            ['bill_no', 'bill_date', 'period_from', 'period_to', 'prev_reading', 'present_reading', 'billed_units',
+                             'contracted_load_kw', 'energy_charges', 'fixed_charges', 'penalty', 'tax_amount', 'total_amount',
+                             'received_date', 'received_amount', 'remarks'].forEach(function (k) {
+                                form[k].value = row[k] == null ? '' : row[k];
+                            });
+                            if (row.doc) {
+                                docLink.textContent = row.doc.file_name;
+                                docLink.href = '/eb-meter/statements/' + row.reimb_id + '/attachments/' + row.doc.doc_id;
+                                docBox.classList.remove('d-none');
+                            }
+                        } else if (lastStatement) {
+                            // the next statement carries on from the last one
+                            form.period_from.value = addDays(lastStatement.period_to, 1);
+                            form.prev_reading.value = lastStatement.present_reading;
+                            if (lastStatement.contracted_load_kw != null) form.contracted_load_kw.value = lastStatement.contracted_load_kw;
+                        }
+                        updateCalc();
+                        modal.modal('show');
+                    }
+                    // Adani's PDF: read its figures into the form (nothing is saved until Save)
+                    var readMsg = document.getElementById('stReadMsg');
+                    var PDF_FIELDS = ['bill_no', 'bill_date', 'period_from', 'period_to', 'prev_reading', 'present_reading', 'billed_units',
+                        'contracted_load_kw', 'energy_charges', 'fixed_charges', 'penalty', 'tax_amount', 'total_amount'];
+                    function setReadMsg(cls, lines) {
+                        readMsg.innerHTML = '';
+                        lines.forEach(function (t) { var d = document.createElement('div'); d.textContent = t; readMsg.appendChild(d); });
+                        readMsg.className = 'small mt-1 ' + cls;
+                    }
+                    document.getElementById('stFile').addEventListener('change', function () {
+                        var file = this.files && this.files[0];
+                        readMsg.classList.add('d-none');
+                        if (!file || (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf')) return;
+                        if (editing && !confirm('Replace the figures in the form with those read from this PDF?')) return;
+                        var fd = new FormData();
+                        fd.append('attachments', file);
+                        setReadMsg('text-muted', ['Reading the statement…']);
+                        send('POST', '/eb-meter/api/statements/read-pdf', fd, true).then(function (res) {
+                            if (!res.success) return setReadMsg('text-danger', [res.error || 'Could not read the PDF. Enter the figures by hand.']);
+                            var filled = 0;
+                            PDF_FIELDS.forEach(function (k) {
+                                if (res.fields[k] == null) return;
+                                form[k].value = res.fields[k];
+                                form[k].classList.add('st-from-pdf');
+                                filled++;
+                            });
+                            updateCalc();
+                            var lines = [filled + ' figures filled from the PDF (shaded). Check them against the statement before saving.'];
+                            setReadMsg(res.warnings && res.warnings.length ? 'text-warning-dark' : 'text-success', lines.concat(res.warnings || []));
+                        }).catch(function () { setReadMsg('text-danger', ['Could not reach the server. Enter the figures by hand.']); });
+                    });
+                    form.querySelectorAll('input').forEach(function (el) {
+                        el.addEventListener('input', function () { el.classList.remove('st-from-pdf'); });
+                    });
+
+                    document.getElementById('addStatementBtn').addEventListener('click', function () { open(null); });
+                    document.querySelectorAll('.st-edit').forEach(function (b) {
+                        b.addEventListener('click', function () { open(JSON.parse(b.dataset.row)); });
+                    });
+                    document.getElementById('stRemoveDoc').addEventListener('click', function (e) {
+                        e.preventDefault();
+                        if (!editing || !confirm('Remove the attached statement?')) return;
+                        send('DELETE', '/eb-meter/api/statements/' + editing + '/attachments').then(function (res) {
+                            if (!res.success) return showErr(errEl, res.error || 'Could not remove.');
+                            docBox.classList.add('d-none');
+                        });
+                    });
+                    form.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        showErr(errEl, '');
+                        var btn = document.getElementById('stSave');
+                        btn.disabled = true;
+                        send(editing ? 'PUT' : 'POST', '/eb-meter/api/statements' + (editing ? '/' + editing : ''), new FormData(form), true).then(function (res) {
+                            btn.disabled = false;
+                            if (!res.success) return showErr(errEl, res.error || 'Could not save.');
+                            location.reload();
+                        }).catch(function () { btn.disabled = false; showErr(errEl, 'Could not reach the server.'); });
+                    });
+                    document.querySelectorAll('.st-delete').forEach(function (b) {
+                        b.addEventListener('click', function () {
+                            if (!confirm('Delete statement ' + b.dataset.bill + ' (and its attached copy)?')) return;
+                            send('DELETE', '/eb-meter/api/statements/' + b.dataset.id).then(function (res) {
+                                if (!res.success) return alert(res.error || 'Could not delete.');
+                                location.reload();
+                            });
+                        });
+                    });
+                })();
+
+                // ── Download the table as CSV ──
+                (function () {
+                    var btn = document.getElementById('csvBtn');
+                    var table = document.getElementById('reportTable');
+                    if (!btn) return;
+                    if (!table) { btn.disabled = true; return; }
+                    function cell(td) {
+                        var c = td.cloneNode(true);
+                        c.querySelectorAll('.m-only').forEach(function (x) { x.remove(); });
+                        var s = c.textContent.replace(/\s+/g, ' ').trim();
+                        if (/^-?[\d,]+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+                        return '"' + s.replace(/"/g, '""') + '"';
+                    }
+                    btn.addEventListener('click', function () {
+                        var lines = [];
+                        table.querySelectorAll('tr').forEach(function (tr) {
+                            var cells = Array.prototype.filter.call(tr.querySelectorAll('th, td'), function (c) { return !c.classList.contains('no-csv'); });
+                            lines.push(cells.map(cell).join(','));
+                        });
+                        var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+                        var a = document.createElement('a');
+                        a.href = URL.createObjectURL(blob);
+                        a.download = 'eb-meter-#{tab}-#{user.location_code}-#{fromDate}-to-#{toDate}.csv';
+                        document.body.appendChild(a); a.click(); a.remove();
+                    });
+                })();
+            })();
