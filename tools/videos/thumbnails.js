@@ -11,7 +11,7 @@ const ffmpeg = require('ffmpeg-static');
 
 const PUBLIC = path.join(__dirname, '..', '..', 'public', 'videos');
 const ICON = path.join(__dirname, '..', '..', 'public', 'images', 'app-icons', 'icon-512.png');
-const LANGS = ['en', 'ta', 'hi', 'mr'];
+const LANGS = ['en', 'ta', 'hi', 'mr', 'kn'];
 
 // Help-page number (same order as views/help.pug), the screen shown (fraction of the video), and titles.
 const THUMBS = {
@@ -21,7 +21,7 @@ const THUMBS = {
   'add-user': { n: 4, at: 0.55, en: 'Add staff logins: Admin, Manager and Cashier', ta: 'Staff login சேர்க்கிறது: Admin, Manager, Cashier', hi: 'Staff के login जोड़ें: Admin, Manager और Cashier', mr: 'Staff चे login जोडा: Admin, Manager आणि Cashier' },
   'add-product': { n: 5, at: 0.35, en: 'Add a product, with opening stock', ta: 'Product சேர்க்கிறது, opening stock-ஓட', hi: 'Product जोड़ें, opening stock के साथ', mr: 'Product जोडा, opening stock सोबत' },
   'add-customer': { n: 6, at: 0.35, en: 'Add a credit customer, with opening balance and login', ta: 'Credit customer சேர்க்கிறது: opening balance, login', hi: 'Credit customer जोड़ें: opening balance और login', mr: 'Credit customer जोडा: opening balance आणि login' },
-  'shift-closing': { n: 7, at: 0.3, en: 'Enter and close a shift', ta: 'Shift entry பண்ணி close பண்றது', hi: 'Shift भरें और close करें', mr: 'Shift भरा आणि close करा' },
+  'shift-closing': { n: 7, at: 0.3, en: 'Enter and close a shift', ta: 'Shift entry பண்ணி close பண்றது', hi: 'Shift भरें और close करें', mr: 'Shift भरा आणि close करा', kn: 'Shift entry ಮಾಡಿ close ಮಾಡೋದು' },
   'day-close': { n: 8, at: 0.25, en: 'Close the day, and read the Day-Close Report', ta: 'Day Close பண்றது, Day-Close Report படிக்கிறது', hi: 'दिन close करें, Day-Close Report पढ़ें', mr: 'दिवस close करा, Day-Close Report वाचा' },
   'fuel-invoice': { n: 9, at: 0.6, en: 'Upload a fuel (tanker) invoice PDF', ta: 'Fuel (tanker) invoice PDF upload பண்றது', hi: 'Fuel (tanker) invoice PDF upload करें', mr: 'Fuel (tanker) invoice PDF upload करा' },
   'lube-invoice': { n: 10, at: 0.5, en: 'Upload a lube purchase invoice PDF', ta: 'Lube purchase invoice PDF upload பண்றது', hi: 'Lube purchase invoice PDF upload करें', mr: 'Lube purchase invoice PDF upload करा' },
@@ -37,6 +37,7 @@ const WORDS = {
   ta: { how: 'எப்படி செய்வது', start: 'இங்க தொடங்குங்க', lang: 'தமிழ்' },
   hi: { how: 'कैसे करें', start: 'यहाँ से शुरू करें', lang: 'हिन्दी' },
   mr: { how: 'कसे करायचे', start: 'इथून सुरुवात करा', lang: 'मराठी' },
+  kn: { how: 'ಹೇಗೆ ಮಾಡೋದು', start: 'ಇಲ್ಲಿಂದ ಶುರು ಮಾಡಿ', lang: 'ಕನ್ನಡ' },
 };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
