@@ -1,0 +1,86 @@
+//- Help page text, Kannada. Only shift closing so far (its video is the only one recorded in Kannada); the other
+//- topics point to the English page. Spoken Kannada like the voiceover; words on the screen (Add New, Closing, ...)
+//- stay in English letters; the bunk is "ಬಂಕ್". Section ids are prefixed kn-.
+.card.help-toc.mb-4
+  .card-body
+    p.mb-2
+      | ಈಗ ಕನ್ನಡದಲ್ಲಿ shift closing ಮಾತ್ರ ಇದೆ. ಬೇರೆ ಎಲ್ಲಾ topics-ಗೆ
+      a(href='/help?lang=en')  English page
+      |  ನೋಡಿ.
+    ol(start=7)
+      li: a(href='#kn-shift') Shift entry ಮಾಡಿ close ಮಾಡೋದು
+
+section#kn-shift
+  h2 7. Shift entry ಮಾಡಿ close ಮಾಡೋದು
+  .help-who ಯಾರು: Cashier ಅಥವಾ Manager
+  +howVideo('shift-closing', 'shift entry ಮಾಡಿ close ಮಾಡೋದು', false, 'kn')
+  p
+    strong Shift ಅಂದ್ರೆ ಏನು?
+    |  PetroMath-ನಲ್ಲಿ shift ಅಂದ್ರೆ ಒಬ್ಬ cashier-ನ duty: opening cash ತಗೊಳ್ಳೋದರಿಂದ cash handover ಮಾಡೋವರೆಗೆ.
+    |  ಬಂಕ್‌ನಲ್ಲಿ 24 ಗಂಟೆ ಒಂದೇ duty ಇದ್ರೆ ದಿನಕ್ಕೆ ಒಂದು shift; cashier ಬದಲಾದ್ರೆ, ಪ್ರತಿ cashier-ಗೂ ಒಂದೊಂದು shift ಹಾಕಿ.
+  p
+    | Shift entry ಒಂದೇ screen-ನಲ್ಲಿ, ಪ್ರತಿ ಭಾಗಕ್ಕೂ ಒಂದು tab ಇದೆ. ಎಡದಿಂದ ಬಲಕ್ಕೆ
+    strong  Next
+    |  click ಮಾಡ್ತಾ ಹೋಗಿ. ಮುಂದಿನ tab-ಗೆ ಹೋದಾಗಲೆಲ್ಲಾ PetroMath shift-ನ draft ಆಗಿ save ಮಾಡುತ್ತೆ. ಮಧ್ಯದಲ್ಲಿ ನಿಲ್ಲಿಸಿದ್ರೂ, Cashier Shift list-ನಲ್ಲಿ
+    strong  Edit
+    |  click ಮಾಡಿ ಮುಂದುವರಿಸಬಹುದು.
+  ol.help-steps
+    li
+      strong Daily Operations → Cashier Shift
+      |  open ಮಾಡಿ,
+      strong  Add New
+      |  click ಮಾಡಿ.
+    li
+      strong Closing:
+      |  cashier, shift date select ಮಾಡಿ, ಕೊಟ್ಟ opening cash ಹಾಕಿ. Selling rates check ಮಾಡಿ (ಹಿಂದಿನ shift-ನಿಂದ ಬರುತ್ತೆ).
+    li
+      strong Attendance:
+      |  ಕೆಲಸ ಮಾಡಿದ ಪ್ರತಿಯೊಬ್ಬರಿಗೂ
+      strong  Add
+      |  click ಮಾಡಿ: ಹೆಸರು, shift, in time, out time.
+    li
+      strong Reading:
+      |  closing reading time select ಮಾಡಿ,
+      strong  Add All Nozzles
+      |  click ಮಾಡಿ, ಆಮೇಲೆ ಪ್ರತಿ nozzle-ನ closing meter reading type ಮಾಡಿ. Testing litre ಇದ್ರೆ ಹಾಕಿ. Sale, amount ತಾನಾಗೇ calculate ಆಗುತ್ತೆ.
+    li
+      strong Lube Sales:
+      |  cash-ಗೆ ಮಾರಿದ oil ಮತ್ತು ಬೇರೆ products: product, quantity.
+    li
+      strong Credit Sales:
+      |  ಪ್ರತಿ credit bill-ಗೂ
+      strong  Add credits
+      |  click ಮಾಡಿ: product, bill number, company, vehicle, quantity ಹಾಕಿ, ಆಮೇಲೆ
+      strong  Save
+      | .
+    li
+      strong Digital Sales:
+      |  UPI, card, fleet card-ನಿಂದ ಬಂದ payments: vendor, amount.
+    li
+      strong Collections
+      |  (optional, ನಿಮ್ಮ ಬಂಕ್‌ಗೆ on ಮಾಡಿದ್ರೆ ಮಾತ್ರ): shift ಸಮಯದಲ್ಲಿ credit customers ಕೊಟ್ಟ payment: cash ಅಥವಾ digital, customer, amount. Customer-ನ balance ಕಡಿಮೆ ಆಗುತ್ತೆ.
+    li
+      strong Employee Advance
+      |  (optional, on ಮಾಡಿದ್ರೆ ಮಾತ್ರ): shift cash-ನಿಂದ staff-ಗೆ ಕೊಟ್ಟ ದುಡ್ಡು, salary advance ಅಥವಾ salary. ಇದು employee-ಯ ledger-ಗೆ ಹೋಗುತ್ತೆ.
+    li
+      strong Expenses:
+      |  shift ಸಮಯದಲ್ಲಿ cash-ನಿಂದ ಮಾಡಿದ ಖರ್ಚು. ಯಾವಾಗಲೂ ಇರೋ amount ತಾನಾಗೇ ಬರುತ್ತೆ; ಬೇಕಾದ್ರೆ ಬದಲಾಯಿಸಿ.
+    li
+      strong Cash Count:
+      |  handover ಮಾಡೋ ಪ್ರತಿ note ಮತ್ತು coin ಎಷ್ಟಿದೆ ಅಂತ ಹಾಕಿ. Total ತಾನಾಗೇ ಬರುತ್ತೆ.
+    li
+      strong Summary:
+      |  ಪೂರ್ತಿ shift check ಮಾಡಿ, ಮುಖ್ಯವಾಗಿ
+      strong  Excess/Shortage
+      |  (ಎಣಿಸಿದ cash ಮತ್ತು ಇರಬೇಕಾದ cash). ಆ figure ಮೇಲೆ click ಮಾಡಿದ್ರೆ ಲೆಕ್ಕ ಹೇಗೆ ಬಂತು ಅಂತ ಕಾಣುತ್ತೆ. Shift-ನ owner-ಗೆ ಕಳಿಸೋಕೆ
+      strong  Download PDF
+      |  click ಮಾಡಿ. ಆಮೇಲೆ
+      strong  CLOSE
+      |  click ಮಾಡಿ,
+      strong  OK
+      |  ಕೊಟ್ಟು confirm ಮಾಡಿ.
+  h3 ಗೊತ್ತಿರಲಿ
+  ul
+    li ನಿಮ್ಮ ಬಂಕ್‌ನಲ್ಲಿ 2T Sales, Collections, Employee Advance ತರಹ extra tabs ಇರಬಹುದು. ಅವೂ ಹೀಗೇ ಕೆಲಸ ಮಾಡುತ್ತೆ.
+    li Close ಆದ shift-ನ edit ಮಾಡೋಕೆ ಆಗಲ್ಲ. ಅದರ closing readings, ಮುಂದಿನ shift-ನ opening readings ಆಗುತ್ತೆ.
+    li Close ಮಾಡುವಾಗ credit quantity meter sale-ಗಿಂತ ಜಾಸ್ತಿ ಇದೆ ಅಂತ ಬಂದ್ರೆ, credit bills-ನಲ್ಲಿ product check ಮಾಡಿ (ಉದಾಹರಣೆಗೆ, HSD ಬದಲು MS ಹಾಕಿರಬಹುದು).
