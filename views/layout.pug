@@ -113,37 +113,46 @@ html
           span Loading…
       style.
         #pmNavLoading { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 3000; pointer-events: none; }
-        /* Shown at once on tap; the 250ms "skip fast screens" wait is a CSS delay, not a JS
-           timer: iPhone Safari pauses the old page's timers once a link starts loading */
-        #pmNavLoading.show { display: block; animation: pmNavIn .15s ease-out .25s both; }
-        @keyframes pmNavIn { from { opacity: 0; } to { opacity: 1; } }
-        #pmNavLoading .pm-nav-bar { height: 4px; background: #1d4ed8; transform-origin: left; animation: pmNavBar 1.4s ease-in-out infinite; }
-        @keyframes pmNavBar { 0% { transform: translateX(-100%) scaleX(.3); } 50% { transform: translateX(20%) scaleX(.6); } 100% { transform: translateX(100%) scaleX(.3); } }
+        /* No fade or delay: iPhone Safari stops updating the old page once a load starts,
+           so anything not already drawn by then never shows */
+        #pmNavLoading.show { display: block; }
+        /* Light track stays visible even if the moving segment is frozen */
+        #pmNavLoading .pm-nav-bar { height: 4px; background: #bfdbfe; overflow: hidden; }
+        #pmNavLoading .pm-nav-bar::after { content: ""; display: block; height: 100%; width: 40%; background: #1d4ed8; animation: pmNavBar 1.2s ease-in-out infinite; }
+        @keyframes pmNavBar { 0% { transform: translateX(0); } 50% { transform: translateX(150%); } 100% { transform: translateX(0); } }
         #pmNavLoading .pm-nav-pill { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 24px; background: #1f2328; color: #fff; font-size: 16px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: nowrap; }
         /* Pages without a viewport tag render zoomed out on phones: draw it bigger there */
         body:not(.has-viewport) #pmNavLoading .pm-nav-bar { height: 10px; }
         body:not(.has-viewport) #pmNavLoading .pm-nav-pill { font-size: 38px; padding: 28px 48px; gap: 24px; bottom: 70px; border-radius: 60px; }
         body:not(.has-viewport) #pmNavLoading .spinner-border-sm { width: 2.4rem; height: 2.4rem; }
-        @media (prefers-reduced-motion: reduce) { #pmNavLoading .pm-nav-bar { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { #pmNavLoading .pm-nav-bar::after { animation: none; } }
       script.
         (function () {
           var box = document.getElementById('pmNavLoading');
           var capTimer = null;
+          var leaving = false;
           // Downloads (PDF/Excel) never leave the page, so the indicator would stick
           var FILE_RE = /(pdf|excel|xlsx|csv|export|download)/i;
 
           function show() {
             clearTimeout(capTimer);
-            // Restart the fade-in delay on a repeat tap
-            box.classList.remove('show');
-            void box.offsetWidth;
             box.classList.add('show');
             // Safety net (e.g. an "unsaved changes" prompt the user cancelled)
             capTimer = setTimeout(hide, 60000);
           }
           function hide() {
             clearTimeout(capTimer);
+            leaving = false;
             box.classList.remove('show');
+          }
+          // iPhone Safari freezes the old page as soon as a load starts, so draw the
+          // indicator first and start the load only after a frame has been painted
+          // (two animation frames, ~30ms). The timeout covers a frame that never comes.
+          function afterPaint(fn) {
+            var done = false;
+            function go() { if (!done) { done = true; fn(); } }
+            requestAnimationFrame(function () { requestAnimationFrame(go); });
+            setTimeout(go, 150);
           }
           // Does submitting this form load a new page (not a download / new tab)?
           function formLeavesPage(f, btn) {
@@ -157,6 +166,8 @@ html
           window.pmNavLoadingHide = hide;
           window.addEventListener('pageshow', hide);
 
+          var nativeSubmit = HTMLFormElement.prototype.submit;
+
           // Listen on window (after page/jQuery handlers) so links and forms that
           // page scripts handle themselves (preventDefault) are left alone.
           window.addEventListener('click', function (e) {
@@ -169,16 +180,39 @@ html
             if (url.origin !== window.location.origin) return;
             if (url.pathname === window.location.pathname && url.search === window.location.search) return;
             if (FILE_RE.test(url.pathname)) return;
+            e.preventDefault();
+            if (leaving) return;   // repeat tap while we wait for the paint
+            leaving = true;
             show();
+            afterPaint(function () { window.location.href = url.href; });
           });
 
           window.addEventListener('submit', function (e) {
-            if (!e.defaultPrevented && formLeavesPage(e.target, e.submitter)) show();
+            var f = e.target, btn = e.submitter;
+            if (e.defaultPrevented || !formLeavesPage(f, btn)) return;
+            e.preventDefault();
+            if (leaving) return;
+            leaving = true;
+            show();
+            afterPaint(function () {
+              // native submit() drops the clicked button: carry over its name/value and form* overrides
+              if (btn) {
+                if (btn.name) {
+                  var h = document.createElement('input');
+                  h.type = 'hidden'; h.name = btn.name; h.value = btn.value;
+                  f.appendChild(h);
+                }
+                [['formaction', 'action'], ['formmethod', 'method'], ['formenctype', 'enctype']].forEach(function (p) {
+                  if (btn.hasAttribute(p[0])) f.setAttribute(p[1], btn.getAttribute(p[0]));
+                });
+              }
+              nativeSubmit.call(f);
+            });
           });
 
           // form.submit() from page scripts (e.g. Sales Summary's Day-wise / Month-wise
-          // tabs) fires no submit event: cover it too
-          var nativeSubmit = HTMLFormElement.prototype.submit;
+          // tabs) fires no submit event. Kept synchronous so callers that change or
+          // remove the form right after submit() behave as before.
           HTMLFormElement.prototype.submit = function () {
             if (formLeavesPage(this)) show();
             return nativeSubmit.apply(this, arguments);
