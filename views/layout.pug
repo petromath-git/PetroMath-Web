@@ -113,7 +113,10 @@ html
           span Loading…
       style.
         #pmNavLoading { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 3000; pointer-events: none; }
-        #pmNavLoading.show { display: block; }
+        /* Shown at once on tap; the 250ms "skip fast screens" wait is a CSS delay, not a JS
+           timer: iPhone Safari pauses the old page's timers once a link starts loading */
+        #pmNavLoading.show { display: block; animation: pmNavIn .15s ease-out .25s both; }
+        @keyframes pmNavIn { from { opacity: 0; } to { opacity: 1; } }
         #pmNavLoading .pm-nav-bar { height: 4px; background: #1d4ed8; transform-origin: left; animation: pmNavBar 1.4s ease-in-out infinite; }
         @keyframes pmNavBar { 0% { transform: translateX(-100%) scaleX(.3); } 50% { transform: translateX(20%) scaleX(.6); } 100% { transform: translateX(100%) scaleX(.3); } }
         #pmNavLoading .pm-nav-pill { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 24px; background: #1f2328; color: #fff; font-size: 16px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: nowrap; }
@@ -125,20 +128,31 @@ html
       script.
         (function () {
           var box = document.getElementById('pmNavLoading');
-          var showTimer = null, capTimer = null;
+          var capTimer = null;
           // Downloads (PDF/Excel) never leave the page, so the indicator would stick
           var FILE_RE = /(pdf|excel|xlsx|csv|export|download)/i;
 
           function show() {
-            clearTimeout(showTimer); clearTimeout(capTimer);
-            // Short delay: fast screens open without a flash
-            showTimer = setTimeout(function () { box.classList.add('show'); }, 250);
+            clearTimeout(capTimer);
+            // Restart the fade-in delay on a repeat tap
+            box.classList.remove('show');
+            void box.offsetWidth;
+            box.classList.add('show');
             // Safety net (e.g. an "unsaved changes" prompt the user cancelled)
             capTimer = setTimeout(hide, 60000);
           }
           function hide() {
-            clearTimeout(showTimer); clearTimeout(capTimer);
+            clearTimeout(capTimer);
             box.classList.remove('show');
+          }
+          // Does submitting this form load a new page (not a download / new tab)?
+          function formLeavesPage(f, btn) {
+            if (!f || f.hasAttribute('data-no-loading')) return false;
+            var target = (btn && btn.getAttribute('formtarget')) || f.getAttribute('target');
+            if (target && target !== '_self') return false;
+            var action = (btn && btn.getAttribute('formaction')) || f.getAttribute('action') || '';
+            if (FILE_RE.test(action) || (f.getAttribute('method') || '').toLowerCase() === 'dialog') return false;
+            return true;
           }
           window.pmNavLoadingHide = hide;
           window.addEventListener('pageshow', hide);
@@ -159,16 +173,16 @@ html
           });
 
           window.addEventListener('submit', function (e) {
-            if (e.defaultPrevented) return;
-            var f = e.target;
-            if (!f || f.hasAttribute('data-no-loading')) return;
-            var btn = e.submitter;
-            var target = (btn && btn.getAttribute('formtarget')) || f.getAttribute('target');
-            if (target && target !== '_self') return;
-            var action = (btn && btn.getAttribute('formaction')) || f.getAttribute('action') || '';
-            if (FILE_RE.test(action) || (f.getAttribute('method') || '').toLowerCase() === 'dialog') return;
-            show();
+            if (!e.defaultPrevented && formLeavesPage(e.target, e.submitter)) show();
           });
+
+          // form.submit() from page scripts (e.g. Sales Summary's Day-wise / Month-wise
+          // tabs) fires no submit event: cover it too
+          var nativeSubmit = HTMLFormElement.prototype.submit;
+          HTMLFormElement.prototype.submit = function () {
+            if (formLeavesPage(this)) show();
+            return nativeSubmit.apply(this, arguments);
+          };
         })();
 
     if user
