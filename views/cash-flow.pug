@@ -149,7 +149,7 @@ block content
                         span.text-danger &nbsp;*
                     input.form-control#cashflow-closed-by-name(type='text' maxlength='100' placeholder='Your name' autocomplete='off' style='text-transform:uppercase; min-width:240px')
             span
-                button.btn.btn-primary(type="button", onClick="saveCashFlowTxnsAndDenoms()") SAVE
+                button.btn.btn-primary#cashflow-save(type="button", onClick="saveCashFlowTxnsAndDenoms()") SAVE
             span &nbsp;
             span
                 //- After closing, land on that day's Day Close report

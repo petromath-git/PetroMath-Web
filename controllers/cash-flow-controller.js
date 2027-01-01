@@ -201,8 +201,8 @@ module.exports = {
                 });
             }
 
-            await cashflowDao.createDayCloseReceipts(cashflow, rows, req.user.User_Name);
-            res.status(200).send({message: 'Saved ' + rows.length + ' cash receipt(s) to the customer ledger.'});
+            const skipped = await cashflowDao.createDayCloseReceipts(cashflow, rows, req.user.User_Name);
+            res.status(200).send({message: 'Saved ' + (rows.length - skipped) + ' cash receipt(s) to the customer ledger.' + repeatedSaveNote(skipped)});
         } catch (err) {
             console.error('Error saving Day Close cash receipts:', err);
             const dbErr = err && (err.original || err.parent);
@@ -283,8 +283,9 @@ module.exports = {
                 });
             }
 
-            await cashflowDao.createDayCloseEmployeeEntries(cashflow, rows, req.user.User_Name);
-            res.status(200).send({message: 'Saved ' + rows.length + ' employee entr' + (rows.length === 1 ? 'y' : 'ies') + ' to the employee ledger.'});
+            const skipped = await cashflowDao.createDayCloseEmployeeEntries(cashflow, rows, req.user.User_Name);
+            const savedCount = rows.length - skipped;
+            res.status(200).send({message: 'Saved ' + savedCount + ' employee entr' + (savedCount === 1 ? 'y' : 'ies') + ' to the employee ledger.' + repeatedSaveNote(skipped)});
         } catch (err) {
             console.error('Error saving Day Close employee entries:', err);
             const dbErr = err && (err.original || err.parent);
@@ -717,6 +718,11 @@ function triggerAndGetCashflowData(cashflowId, req, res, next) {
             req.body.cashflow_toDate_hiddenValue, req.user, res, next,
             {error: message});
     });
+}
+
+// tkt #554: tells the user when a repeated SAVE was ignored.
+function repeatedSaveNote(skipped) {
+    return skipped > 0 ? ' ' + skipped + ' already saved a moment ago, not added again.' : '';
 }
 
 // A Cash Receipt (Account Head with requires_credit_customer_link='Y') must be

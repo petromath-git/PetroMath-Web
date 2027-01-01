@@ -230,37 +230,54 @@ function showProductMasterRow(obj, prefix) {
 
 // Cash flow - scripts - start
 let cashflowReloadAfterSave = false;
+let cashflowSaveRunning = false;
 
 function saveCashFlowTxnsAndDenoms() {
+    // tkt #554: one SAVE at a time. The rows stay on screen until the reload, so
+    // every extra tap posted the same salary advance again (MUE 31-Dec-2026, x3).
+    if (cashflowSaveRunning) {
+        return Promise.resolve(false);
+    }
+    cashflowSaveRunning = true;
+    const saveBtn = document.getElementById('cashflow-save');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'SAVING...';
     // tkt #525: CLOSE stays disabled until the save (and the Day Close
     // regenerate it triggers) has finished. Closing mid-save lost the lines of
     // cash receipts / employee advances (MME 05-Dec-2026).
     const closeBtn = document.getElementById('cashflow-close');
     closeBtn.disabled = true;
-    return new Promise((resolve, reject) => {
-        const divId = 'cashflow-txn-data';
-        validateDivTabPromise(divId)
-            .then((data) => {
-                if (data) {
-                    Promise.all([saveCashFlowTxns('cashflow-debit-', 'cashflow-credit-'), saveCashFlowDenoms()]).then((values) => {
-                        if (cashflowReloadAfterSave) {
-                            // New cash receipts: reload so generate_cashflow shows their lines
-                            setTimeout(() => window.location.reload(), 800);
-                        } else if (values[0] && values[1]) {
-                            closeBtn.disabled = false;
-                        }
-                        if (values[0] && values[1]) {
-                            resolve(true);
-                        } else {
-                            resolve(false);
-                        }
-                    });
-                } else {
-                    disableOtherTabs('expenses_tab');
-                    resolve(false);
-                }
-            });
-    });
+    return validateDivTabPromise('cashflow-txn-data')
+        .then((valid) => {
+            if (!valid) {
+                return false;
+            }
+            return Promise.all([saveCashFlowTxns('cashflow-debit-', 'cashflow-credit-'), saveCashFlowDenoms()])
+                .then((values) => {
+                    const saved = !!(values[0] && values[1]);
+                    if (saved && !cashflowReloadAfterSave) {
+                        closeBtn.disabled = false;
+                    }
+                    return saved;
+                });
+        })
+        .catch((err) => {
+            console.error('Day Close save failed:', err);
+            showToastMessage({ error: 'Error while saving the Day Close. Please refresh the page and check before saving again.' }, 7000);
+            return false;
+        })
+        .then((saved) => {
+            if (cashflowReloadAfterSave) {
+                // New cash receipts / employee entries: reload so generate_cashflow
+                // shows their lines. SAVE stays locked until then.
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                cashflowSaveRunning = false;
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'SAVE';
+            }
+            return saved;
+        });
 }
 
 function saveCashFlowTxns(debitPrefix, creditPrefix) {
