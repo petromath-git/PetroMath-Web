@@ -48,6 +48,26 @@ async function generateIfDraft(cashflowId) {
     await db.sequelize.query('CALL generate_cashflow(:cashflowId)', { replacements: { cashflowId } });
 }
 
+// tkt #554: the same entry posted again within this window is a repeated SAVE
+// (double tap, or a retry after the reply was lost), not a second payment.
+const REPEAT_SAVE_SECONDS = 120;
+
+// Rows of this SAVE that an earlier SAVE has just stored. Checked before any row
+// is inserted, so two identical lines within one SAVE are both kept. Call inside
+// the lock, which makes a repeat wait for the first SAVE to commit.
+async function findRepeatedRows(rows, sql, toReplacements, transaction) {
+    const repeated = new Set();
+    for (const row of rows) {
+        const found = await db.sequelize.query(sql, {
+            replacements: { ...toReplacements(row), seconds: REPEAT_SAVE_SECONDS },
+            type: Sequelize.QueryTypes.SELECT,
+            transaction
+        });
+        if (found.length > 0) repeated.add(row);
+    }
+    return repeated;
+}
+
 module.exports = {
     findCashflow: (locationCode, cashflowId) => {
         return CashFlowClosing.findOne({
@@ -344,12 +364,27 @@ module.exports = {
     // Day Close and tagged with origin_cashflow_id, then regenerates the Day
     // Close so they show up as its linked "Cash Receipt" lines. A row may
     // replace an old free-text Cash Receipt line (replacesTxnId), which is
-    // removed in the same transaction.
+    // removed in the same transaction. Returns how many rows were skipped as a
+    // repeated SAVE.
     createDayCloseReceipts: (cashflow, rows, username) => withCashflowLock(cashflow.cashflowId, async () => {
         await assertDraft(cashflow.cashflowId);
+        let skipped = 0;
         await db.sequelize.transaction(async (t) => {
+            const repeated = await findRepeatedRows(rows, `
+                SELECT treceipt_id FROM t_receipts
+                WHERE origin_cashflow_id = :cashflowId AND creditlist_id = :creditlistId
+                  AND amount = :amount AND notes <=> :notes
+                  AND creation_date >= NOW() - INTERVAL :seconds SECOND
+                LIMIT 1
+            `, (row) => ({
+                cashflowId: cashflow.cashflowId,
+                creditlistId: row.creditlistId,
+                amount: row.amount,
+                notes: row.notes || null
+            }), t);
+            skipped = repeated.size;
             for (const row of rows) {
-                await db.sequelize.query(`
+                if (!repeated.has(row)) await db.sequelize.query(`
                     INSERT INTO t_receipts
                         (receipt_no, creditlist_id, receipt_type, amount, notes, receipt_date,
                          location_code, origin_cashflow_id, created_by, updated_by)
@@ -377,6 +412,7 @@ module.exports = {
             }
         });
         await generateIfDraft(cashflow.cashflowId);
+        return skipped;
     }),
     findDayCloseReceipt: (receiptId) => {
         return db.sequelize.query(`
@@ -421,13 +457,30 @@ module.exports = {
     // Advance / Payout / Advance Recovery lines), dated on the Day Close and
     // tagged with origin_cashflow_id, then regenerates the Day Close so they
     // show up as its linked lines. A row may replace an old free-text salary
-    // line (replacesTxnId), removed in the same transaction.
+    // line (replacesTxnId), removed in the same transaction. Returns how many
+    // rows were skipped as a repeated SAVE.
     createDayCloseEmployeeEntries: (cashflow, rows, username) => withCashflowLock(cashflow.cashflowId, async () => {
         await assertDraft(cashflow.cashflowId);
+        let skipped = 0;
         await db.sequelize.transaction(async (t) => {
+            const repeated = await findRepeatedRows(rows, `
+                SELECT ledger_id FROM t_employee_ledger
+                WHERE origin_cashflow_id = :cashflowId AND employee_id = :employeeId
+                  AND txn_type = :txnType AND credit_amount + debit_amount = :amount
+                  AND description = :description
+                  AND creation_date >= NOW() - INTERVAL :seconds SECOND
+                LIMIT 1
+            `, (row) => ({
+                cashflowId: cashflow.cashflowId,
+                employeeId: row.employeeId,
+                txnType: row.txnType,
+                amount: row.amount,
+                description: row.notes || 'Day Close'
+            }), t);
+            skipped = repeated.size;
             for (const row of rows) {
                 const isCredit = row.txnType === 'ADVANCE_RECOVERY';
-                await db.sequelize.query(`
+                if (!repeated.has(row)) await db.sequelize.query(`
                     INSERT INTO t_employee_ledger
                         (employee_id, location_code, txn_date, txn_type, credit_amount, debit_amount,
                          description, origin_cashflow_id, created_by)
@@ -457,6 +510,7 @@ module.exports = {
             }
         });
         await generateIfDraft(cashflow.cashflowId);
+        return skipped;
     }),
     findDayCloseEmployeeEntry: (ledgerId) => {
         return db.sequelize.query(`
