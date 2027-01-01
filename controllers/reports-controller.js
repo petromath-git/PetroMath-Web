@@ -109,9 +109,13 @@ module.exports = {
         let totalDebits = 0;
         let totalCredits = 0;
         let renderData = {};
+        // Selected customer's master record: a period without transactions still shows
+        // their balance (#555). Only from this location, so no other bunk's balance leaks.
+        let selectedCustomer = null;
 
-        CreditDao.findAll(locationCode)
+        await CreditDao.findAll(locationCode)
         .then(data => {
+            selectedCustomer = data.find((credit) => String(credit.creditlist_id) === String(cid)) || null;
             // If the user is a Customer, filter credits based on their `creditlist_id`
             data.forEach((credit) => {
                 if (req.user.Role === 'Customer') {
@@ -149,8 +153,8 @@ module.exports = {
                 console.error('getCreditReport: deposit info failed:', depErr.message);
               }
 
-              const customerAddress = data1.length > 0 ? (data1[0].address || null) : null;
-              const customerGstin   = data1.length > 0 ? (data1[0].gstin   || null) : null;
+              const customerAddress = data1.length > 0 ? (data1[0].address || null) : (selectedCustomer?.address || null);
+              const customerGstin   = data1.length > 0 ? (data1[0].gstin   || null) : (selectedCustomer?.gst || null);
 
               if (reportType == 'Creditledger') {
                 let runningBalance = Number(OpeningBal); // Ensure it's a number                
@@ -292,6 +296,7 @@ module.exports = {
                         credits: credits,
                         company_id: cid,
                         creditstmt: Creditstmtlist,
+                        customerName: selectedCustomer ? selectedCustomer.Company_Name : null,
                         openingbalance: OpeningBal,
                         closingbalance: closingBal,
                         cidparam: cid,
