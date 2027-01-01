@@ -55,9 +55,9 @@ block content
     - var fmt = (n) => (n !== null && n !== undefined) ? new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) : ''
 
     div.mt-3
-        if creditstmt && creditstmt.length > 0
-            - var companyName = creditstmt[0].companyName
-            - var cidparam = creditstmt[0].cidparam
+        if creditstmt && (creditstmt.length > 0 || customerName)
+            - var companyName = creditstmt.length > 0 ? creditstmt[0].companyName : customerName
+            - var cidparam = creditstmt.length > 0 ? creditstmt[0].cidparam : company_id
             - var showPriceDiscountColumn = creditstmt.some(val => val['Price Discount'] != null && val['Price Discount'] != '' && val['Price Discount'] != 0)
             - var showVehicleColumn = creditstmt.some(val => val['Vehicle Number'] != null && val['Vehicle Number'] != '')
             - var showOdometerColumn = creditstmt.some(val => val['Odometer Reading'] != null && val['Odometer Reading'] != '')
@@ -111,6 +111,9 @@ block content
                                 td &nbsp;
                                 td.text-right.font-weight-bold= fmt(openingbalance)
                                 td &nbsp;
+                        if creditstmt.length === 0
+                            tr.stmt-balance-row
+                                td.text-center.text-muted(colspan=9) No transactions in this period
                         each val in creditstmt
                             tr(class=(val.price === null ? 'font-weight-bold text-success' : ''))
                                 td= val.Date
@@ -154,6 +157,8 @@ block content
                         span.font-weight-bold(class=openingbalance >= 0 ? 'text-danger' : 'text-success')
                             = fmt(Math.abs(openingbalance)) + (openingbalance >= 0 ? ' Dr' : ' Cr')
 
+                if creditstmt.length === 0
+                    div.text-center.text-muted.py-3 No transactions in this period
                 each val in creditstmt
                     - var isPayment = (val.price === null)
                     .card.mb-2(class=isPayment ? 'border-success' : '')
