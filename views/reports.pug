@@ -67,9 +67,9 @@ block content
                             span.rf-label-mobile  Excel
     div &nbsp;
     div
-        if creditstmt && creditstmt.length > 0
-            - var companyName = creditstmt[0].companyName
-            - var cidparam = creditstmt[0].cidparam
+        if creditstmt && (creditstmt.length > 0 || customerName)
+            - var companyName = creditstmt.length > 0 ? creditstmt[0].companyName : customerName
+            - var cidparam = creditstmt.length > 0 ? creditstmt[0].cidparam : company_id
             - var showPriceDiscountColumn = creditstmt.some(val => val['Price Discount'] != null && val['Price Discount'] != '' && val['Price Discount'] != 0)
             - var showVehicleColumn = creditstmt.some(val => val['Vehicle Number'] != null && val['Vehicle Number'] != '')
             - var showOdometerColumn = creditstmt.some(val => val['Odometer Reading'] != null && val['Odometer Reading'] != '')
@@ -152,6 +152,9 @@ block content
                                         td.text-right.font-weight-bold= displayBalance(openingbalance)
                                         if showBalance
                                             td &nbsp;
+                                if creditstmt.length === 0
+                                    tr.stmt-balance-row
+                                        td.text-center.text-muted.font-weight-bold(colspan=showBalance ? 9 : 8) No transactions in this period
                                 each val in creditstmt
                                     tr(class=[val.price === null ? 'font-weight-bold text-success' : '', val.Credit != null ? 'stmt-credit' : ''])
                                         td.text-center(scope="row" style="white-space: nowrap" data-label='Date')= val.Date
